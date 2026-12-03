@@ -71,16 +71,18 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
   </div>
  </div>
  <div class="panel">
-  <div class="row"><b>Accumulated savings & investments</b><span class="small muted">Cumulative</span></div>
+  <div class="row"><b>Monthly cash flow</b><span class="small muted">Income vs expenses</span></div>
   <div class="row" style="margin-top:12px">
-   <button class="secondary" onclick="shiftChartMonth(-1)" aria-label="Previous month">‹</button>
-   <b id="chartMonthLabel">Month</b>
-   <button class="secondary" id="nextChartMonth" onclick="shiftChartMonth(1)" aria-label="Next month">›</button>
+   <button class="secondary" onclick="shiftChartMonth(-1)" aria-label="Previous period">‹</button>
+   <b id="chartMonthLabel">Latest 6 months</b>
+   <button class="secondary" id="nextChartMonth" onclick="shiftChartMonth(1)" aria-label="Next period">›</button>
   </div>
-  <div class="eyebrow" style="margin-top:14px">Total accumulated by selected month</div>
-  <div class="networth" style="font-size:27px" id="chartCumulative">RM 0.00</div>
-  <canvas id="accumulationChart" width="680" height="250" style="margin-top:8px"></canvas>
-  <div class="small muted">Based on recorded savings deposits and investment purchase costs up to the selected month. This is contribution history, not current market value.</div>
+  <div class="row" style="justify-content:center;gap:18px;margin-top:12px">
+   <span class="small"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#1d9a62;margin-right:5px"></span>Income / Cash in</span>
+   <span class="small"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#d85b55;margin-right:5px"></span>Expenses / Cash out</span>
+  </div>
+  <canvas id="accumulationChart" width="680" height="280" style="margin-top:8px"></canvas>
+  <div class="small muted">Monthly totals from your Income and Expense transactions. Savings deposits and investment purchases are shown separately in the Savings & Investments tab and are not counted again here.</div>
  </div>
  <div class="sectionhead"><h2>Recent activity</h2><button class="secondary" onclick="showTab('transactions')">See all</button></div>
  <div class="panel" id="recentList"><div class="empty">No transactions yet. Add your first entry.</div></div>
@@ -359,37 +361,53 @@ function contributionForMonth(m){
 }
 function renderAccumulationChart(){
  if(!accumulationChart)return;
- chartMonthLabel.textContent=monthLabel(selectedChartMonth);
+ const endDate=new Date(selectedChartMonth+'-01T12:00:00');
+ const startDate=new Date(endDate);
+ startDate.setMonth(startDate.getMonth()-5);
+ const months=[];
+ for(let i=0;i<6;i++){
+  const d=new Date(startDate);d.setMonth(startDate.getMonth()+i);
+  months.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'));
+ }
+ chartMonthLabel.textContent=monthLabel(months[0])+' – '+monthLabel(months[5]);
  nextChartMonth.disabled=selectedChartMonth>=monthNow();
  nextChartMonth.style.opacity=nextChartMonth.disabled?'.4':'1';
- let months=[];
- const firstDate=[...state.savings.map(x=>x.date),...state.investments.map(x=>x.date)].filter(Boolean).sort()[0];
- let start=firstDate?firstDate.slice(0,7):selectedChartMonth;
- let d=new Date(start+'-01T12:00:00'), end=new Date(selectedChartMonth+'-01T12:00:00');
- while(d<=end && months.length<120){months.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'));d.setMonth(d.getMonth()+1)}
- if(!months.length)months=[selectedChartMonth];
- let cumulative=0,values=[];
- months.forEach(m=>{cumulative+=contributionForMonth(m);values.push(cumulative)});
- const selectedIndex=months.indexOf(selectedChartMonth);
- const selectedTotal=selectedIndex>=0?values[selectedIndex]:0;
- chartCumulative.textContent=money(selectedTotal);
+
+ const rows=months.map(m=>{
+  const tx=state.tx.filter(t=>String(t.date||'').slice(0,7)===m);
+  return {
+   month:m,
+   income:sum(tx.filter(t=>t.type==='Income'),t=>Number(t.amount)||0),
+   expense:sum(tx.filter(t=>t.type==='Expense'),t=>Number(t.amount)||0)
+  };
+ });
  const ctx=accumulationChart.getContext('2d'),w=accumulationChart.width,h=accumulationChart.height;
  ctx.clearRect(0,0,w,h);
- const pad={l:62,r:18,t:18,b:38},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b;
- const max=Math.max(1,...values)*1.12;
+ const pad={l:68,r:18,t:20,b:48},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b;
+ const maxValue=Math.max(1,...rows.flatMap(r=>[r.income,r.expense]));
+ const scaleMax=Math.ceil(maxValue/1000)*1000 || 1000;
+ ctx.font='11px sans-serif';
  ctx.strokeStyle='#e4eae5';ctx.lineWidth=1;
- for(let j=0;j<=4;j++){let y=pad.t+ph*j/4;ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(w-pad.r,y);ctx.stroke();ctx.fillStyle='#718078';ctx.font='11px sans-serif';ctx.textAlign='right';ctx.fillText((max*(1-j/4)).toLocaleString('en-MY',{maximumFractionDigits:0}),pad.l-8,y+4)}
- if(values.length){
-  const xAt=i=>pad.l+(values.length===1?pw/2:pw*i/(values.length-1));
-  const yAt=v=>pad.t+ph-(v/max)*ph;
-  ctx.beginPath();values.forEach((v,i)=>{if(i===0)ctx.moveTo(xAt(i),yAt(v));else ctx.lineTo(xAt(i),yAt(v))});
-  ctx.strokeStyle='#1d7654';ctx.lineWidth=3;ctx.stroke();
-  values.forEach((v,i)=>{ctx.beginPath();ctx.arc(xAt(i),yAt(v),4,0,Math.PI*2);ctx.fillStyle='#1d7654';ctx.fill()});
-  const labels=[0,Math.floor((months.length-1)/2),months.length-1].filter((v,i,a)=>a.indexOf(v)===i);
-  ctx.fillStyle='#718078';ctx.font='11px sans-serif';ctx.textAlign='center';
-  labels.forEach(i=>ctx.fillText(new Date(months[i]+'-01T12:00:00').toLocaleDateString('en-MY',{month:'short',year:'2-digit'}),xAt(i),h-12));
+ for(let j=0;j<=4;j++){
+  const value=scaleMax*(1-j/4),y=pad.t+ph*j/4;
+  ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(w-pad.r,y);ctx.stroke();
+  ctx.fillStyle='#718078';ctx.textAlign='right';
+  ctx.fillText(value.toLocaleString('en-MY',{maximumFractionDigits:0}),pad.l-8,y+4);
  }
+ const groupWidth=pw/6,barWidth=Math.min(30,groupWidth*.28);
+ rows.forEach((r,i)=>{
+  const center=pad.l+groupWidth*(i+.5);
+  const incomeHeight=(r.income/scaleMax)*ph;
+  const expenseHeight=(r.expense/scaleMax)*ph;
+  ctx.fillStyle='#1d9a62';
+  ctx.fillRect(center-barWidth-3,pad.t+ph-incomeHeight,barWidth,incomeHeight);
+  ctx.fillStyle='#d85b55';
+  ctx.fillRect(center+3,pad.t+ph-expenseHeight,barWidth,expenseHeight);
+  ctx.fillStyle='#718078';ctx.textAlign='center';ctx.font='11px sans-serif';
+  ctx.fillText(new Date(r.month+'-01T12:00:00').toLocaleDateString('en-MY',{month:'short',year:'2-digit'}),center,h-18);
+ });
 }
+
 function openSavings(id){
  const s=state.savings.find(x=>x.id===id);
  document.getElementById('savingsModalTitle').textContent=s?'Edit savings':'Add savings';
