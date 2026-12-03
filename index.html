@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14251f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="My Finances">
+<link rel="manifest" href="manifest.webmanifest">
+<title>My Finances · MYR</title>
+<style>
+:root{--bg:#f4f6f3;--card:#fff;--ink:#17251f;--muted:#718078;--line:#e4eae5;--green:#1d7654;--green2:#e5f2eb;--red:#b94b4b;--amber:#a36b16;--radius:18px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding-bottom:88px}
+header{background:#14251f;color:white;padding:calc(18px + env(safe-area-inset-top)) 18px 20px;position:sticky;top:0;z-index:5}
+.headrow{display:flex;justify-content:space-between;align-items:center}.brand{font-weight:750;letter-spacing:.2px}.month{font-size:13px;color:#c5d4cc}
+main{max-width:760px;margin:auto;padding:16px}.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:17px;margin-bottom:13px;box-shadow:0 2px 10px #17251f08}
+.eyebrow{font-size:12px;color:var(--muted);font-weight:650;text-transform:uppercase;letter-spacing:.7px}
+.networth{font-size:32px;font-weight:800;letter-spacing:-1px;margin:5px 0 2px}.muted{color:var(--muted)}.small{font-size:12px}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px}.metric{background:#f7f9f7;border-radius:13px;padding:13px}.metric strong{display:block;font-size:19px;margin-top:5px}
+.sectionhead{display:flex;align-items:center;justify-content:space-between;margin:20px 2px 10px}.sectionhead h2{font-size:17px;margin:0}
+button,.button{border:0;border-radius:12px;padding:11px 14px;background:var(--green);color:white;font-weight:700;font-size:14px;cursor:pointer}
+button.secondary,.button.secondary{background:#edf2ee;color:var(--ink)}button.danger{background:#f9eaea;color:var(--red)}
+input,select{width:100%;border:1px solid var(--line);background:#fff;border-radius:11px;padding:12px;font:inherit;color:var(--ink);min-width:0}
+label{display:block;font-size:12px;color:var(--muted);font-weight:650;margin:10px 0 6px}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.full{grid-column:1/-1}
+.nav{position:fixed;bottom:0;left:0;right:0;background:#ffffffed;backdrop-filter:blur(16px);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 4px calc(8px + env(safe-area-inset-bottom));z-index:10}
+.nav button{background:transparent;color:var(--muted);padding:8px 10px;font-size:11px;display:flex;flex-direction:column;gap:4px;align-items:center;min-width:64px}.nav button.active{color:var(--green);background:var(--green2)}
+.nav .ico{font-size:19px}.tab{display:none}.tab.active{display:block}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.tx{padding:12px 0;border-bottom:1px solid var(--line)}.tx:last-child{border:0}.txname{font-weight:650}.pill{font-size:11px;border-radius:20px;padding:4px 8px;background:#edf2ee;color:#53645b;display:inline-block}
+.pos{color:var(--green)}.neg{color:var(--red)}.bar{height:9px;background:#edf1ed;border-radius:20px;overflow:hidden;margin:8px 0}.bar>i{height:100%;display:block;background:var(--green);border-radius:20px}
+canvas{width:100%;height:210px}.empty{text-align:center;padding:24px 8px;color:var(--muted)}
+.modal{position:fixed;inset:0;background:#0c1712a6;z-index:20;display:none;align-items:flex-end;justify-content:center}.modal.open{display:flex}.sheet{background:var(--bg);border-radius:22px 22px 0 0;padding:20px;width:100%;max-width:650px;max-height:92vh;overflow:auto;padding-bottom:calc(22px + env(safe-area-inset-bottom))}
+.sheet h2{margin:0 0 8px}.actions{display:flex;gap:8px;margin-top:16px}.actions>*{flex:1}
+.notice{background:#fff7e8;color:#78551d;border:1px solid #f1dfb9;border-radius:12px;padding:12px;font-size:12px;line-height:1.45}
+hr{border:0;border-top:1px solid var(--line);margin:14px 0}
+@media(min-width:650px){body{padding-bottom:24px}.nav{position:sticky;top:65px;bottom:auto;max-width:760px;margin:0 auto;border:1px solid var(--line);border-radius:14px;padding:6px}.nav button{flex:1;flex-direction:row;font-size:13px}.nav .ico{font-size:16px}.modal{align-items:center}.sheet{border-radius:22px}}
+</style>
+</head>
+<body>
+<header><div class="headrow"><div class="brand">MY FINANCES</div><div class="month" id="headMonth"></div></div></header>
+<main>
+<section class="tab active" id="dashboard">
+ <div class="panel">
+  <div class="eyebrow">Savings + investment contributions</div><div class="networth" id="netWorth">RM 0.00</div><div class="small muted">Cumulative entries recorded; not live account or portfolio balances</div>
+  <div class="metrics" style="margin-top:16px">
+   <div class="metric"><span class="small muted">Income this month</span><strong class="pos" id="incomeTotal">RM 0.00</strong></div>
+   <div class="metric"><span class="small muted">Expenses this month</span><strong class="neg" id="expenseTotal">RM 0.00</strong></div>
+   <div class="metric"><span class="small muted">Savings contributions</span><strong id="savingsTotal">RM 0.00</strong></div>
+   <div class="metric"><span class="small muted">Investment contributions</span><strong id="investmentTotal">RM 0.00</strong></div>
+  </div>
+ </div>
+ <div class="panel">
+  <div class="row"><b>Quick Add</b><span class="small muted">Record in seconds</span></div>
+  <div class="actions" style="margin-top:12px">
+   <button onclick="openTx(null,'Expense')">＋ Expense</button>
+   <button onclick="openTx(null,'Income')" class="secondary">＋ Income</button>
+  </div>
+ </div>
+ <div class="panel"><div class="row"><div><div class="eyebrow">Monthly budget</div><div style="font-size:22px;font-weight:750;margin-top:4px" id="budgetSummary">RM 0 / RM 0</div></div><button onclick="openBudget()">Set budget</button></div><div class="bar"><i id="budgetBar" style="width:0%"></i></div><div class="small muted" id="budgetCaption">Set category budgets to start tracking.</div></div>
+ <div class="sectionhead"><h2>Recent activity</h2><button class="secondary" onclick="showTab('transactions')">See all</button></div>
+ <div class="panel" id="recentList"><div class="empty">No transactions yet. Add your first entry.</div></div>
+</section>
+<section class="tab" id="transactions">
+ <div class="sectionhead"><h2>Transactions</h2><button onclick="openTx()">＋ Add entry</button></div>
+ <div class="panel"><div class="formgrid"><div><label>Month</label><input type="month" id="filterMonth"></div><div><label>Type</label><select id="filterType"><option value="all">All types</option><option>Income</option><option>Expense</option><option>Savings</option><option>Investment</option><option>Liability</option></select></div></div></div>
+ <div class="panel" id="transactionList"></div>
+</section>
+<section class="tab" id="budgets">
+ <div class="sectionhead"><h2>Category budgets</h2><button onclick="openBudget()">＋ Set budget</button></div><div class="panel" id="budgetList"></div>
+</section>
+<section class="tab" id="reports">
+ <div class="sectionhead"><h2>Reports</h2><span class="small muted">Current month</span></div>
+ <div class="panel"><div class="eyebrow">Spending by category</div><canvas id="chart" width="600" height="250"></canvas><div id="categoryReport"></div></div>
+ <div class="panel"><div class="eyebrow">Monthly cash flow</div><div id="cashflow"></div></div>
+</section>
+<section class="tab" id="settings">
+ <div class="sectionhead"><h2>Data & backup</h2></div>
+ <div class="panel"><h3 style="margin:0 0 6px">Backup / restore</h3><p class="small muted">Export a full JSON backup and save it in iCloud Drive. Import that backup on your other device to copy the data there.</p><div class="actions"><button onclick="backupJSON()">Export backup</button><button class="secondary" onclick="document.getElementById('restoreFile').click()">Import backup</button></div><input id="restoreFile" type="file" accept=".json,application/json" hidden></div>
+ <div class="panel"><h3 style="margin:0 0 6px">Import transactions from CSV</h3>
+ <p class="small muted">Import transaction history exported from another budgeting app or spreadsheet. You can map its columns before importing.</p>
+ <input id="csvFile" type="file" accept=".csv,text/csv">
+ <div id="csvImportArea"></div>
+ </div>
+ <div class="panel"><h3 style="margin:0 0 6px">Manage categories</h3>
+ <p class="small muted">Add your own labels for expenses, income, savings and investments.</p>
+ <div class="formgrid"><div><label>Transaction type</label><select id="manageCategoryType"><option>Expense</option><option>Income</option><option>Savings</option><option>Investment</option><option>Liability</option></select></div><div><label>New category name</label><input id="newCategoryName" placeholder="e.g. Pet expenses"></div></div>
+ <button style="margin-top:10px" onclick="addCategory()">Add category</button><div id="customCategoryList" style="margin-top:12px"></div>
+ </div>
+ <div class="panel"><h3 style="margin:0 0 6px">Export transactions</h3><p class="small muted">Download a CSV file that can be opened in Excel or Numbers.</p><button onclick="exportCSV()">Export CSV</button></div>
+ <div class="panel"><h3 style="margin:0 0 6px">Your data</h3><div class="small muted" id="dataInfo">Stored locally in this browser on this device.</div><hr><button class="danger" onclick="clearAll()">Delete all app data</button></div>
+ <div class="panel"><h3 style="margin:0 0 6px">Automatic cloud synchronisation</h3>
+ <p class="small muted">Automatic iPhone–Mac synchronisation needs a shared cloud database and sign-in. The current build keeps data locally and supports backup/import. Cloud sync is not active yet; it needs a free Supabase project and secure configuration.</p>
+ <span class="pill">Cloud sync: not connected</span>
+ </div>
+ <div class="notice">Important: this version does not connect to your bank or automatically sync between devices. Keep regular backups. Importing a backup replaces the data currently on that device.</div>
+</section>
+</main>
+<nav class="nav">
+ <button class="active" data-tab="dashboard" onclick="showTab('dashboard')"><span class="ico">⌂</span>Home</button>
+ <button data-tab="transactions" onclick="showTab('transactions')"><span class="ico">↕</span>Activity</button>
+ <button data-tab="budgets" onclick="showTab('budgets')"><span class="ico">◎</span>Budget</button>
+ <button data-tab="reports" onclick="showTab('reports')"><span class="ico">▥</span>Reports</button>
+ <button data-tab="settings" onclick="showTab('settings')"><span class="ico">⚙</span>Data</button>
+</nav>
+<div class="modal" id="txModal"><div class="sheet"><div class="row"><h2 id="txTitle">Add transaction</h2><button class="secondary" onclick="closeModal('txModal')">Close</button></div>
+ <input id="txId" type="hidden"><div class="formgrid">
+ <div><label>Type</label><select id="txType" onchange="updateCategories()"><option>Expense</option><option>Income</option><option>Savings</option><option>Investment</option><option>Liability</option></select></div>
+ <div><label>Date</label><input id="txDate" type="date"></div>
+ <div class="full"><label>Description</label><input id="txDesc" placeholder="e.g. Groceries, salary, ETF purchase"></div>
+ <div><label>Amount (RM)</label><input id="txAmount" type="number" min="0" step="0.01" placeholder="0.00"></div>
+ <div><label>Category</label><select id="txCategory"></select></div>
+ <div class="full"><label>Account / payment method (optional)</label><input id="txAccount" placeholder="e.g. Maybank, cash, credit card"></div>
+ <div class="full"><label>Notes (optional)</label><input id="txNotes" placeholder="Additional details"></div>
+ </div><div class="actions"><button onclick="saveTx()">Save entry</button><button class="secondary" onclick="closeModal('txModal')">Cancel</button></div>
+ </div></div>
+<div class="modal" id="budgetModal"><div class="sheet"><div class="row"><h2>Set category budget</h2><button class="secondary" onclick="closeModal('budgetModal')">Close</button></div>
+ <label>Expense category</label><select id="budgetCategory"></select><label>Monthly limit (RM)</label><input id="budgetAmount" type="number" min="0" step="0.01" placeholder="e.g. 500"><div class="actions"><button onclick="saveBudget()">Save budget</button><button class="secondary" onclick="closeModal('budgetModal')">Cancel</button></div>
+ </div></div>
+<script>
+const KEY='myFinancesV1';
+const categories={
+ Expense:['Food & Dining','Groceries','Transport','Fuel','Car','Housing','Utilities','Shopping','Healthcare','Insurance','Entertainment','Travel','Education','Family','Personal Care','Other'],
+ Income:['Salary','Bonus','Freelance','Interest / Dividend','Other Income'],
+ Savings:['Emergency Fund','Short-term Savings','Long-term Savings','Other Savings'],
+ Investment:['Stocks / ETFs','Unit Trust','EPF','ASB / ASM','Fixed Deposit','Crypto','Other Investment'],
+ Liability:['Credit Card Payment','Loan Payment','Other Liability']
+};
+let state=load();
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{tx:[],budgets:{}}}catch(e){return {tx:[],budgets:{}}}}
+function persist(){localStorage.setItem(KEY,JSON.stringify(state));render()}
+function money(n){return 'RM '+Number(n||0).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function dateNow(){return new Date().toISOString().slice(0,10)}
+function monthNow(){return dateNow().slice(0,7)}
+function monthTx(){return state.tx.filter(t=>t.date?.slice(0,7)===monthNow())}
+function sum(arr,fn){return arr.reduce((a,x)=>a+fn(x),0)}
+function showTab(id){document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.tab===id));render()}
+function openModal(id){document.getElementById(id).classList.add('open')}
+function closeModal(id){document.getElementById(id).classList.remove('open')}
+function updateCategories(){let type=document.getElementById('txType').value;document.getElementById('txCategory').innerHTML=allCategories(type).map(c=>`<option>${esc(c)}</option>`).join('')}
+function openTx(id,quickType){let t=state.tx.find(x=>x.id===id);document.getElementById('txTitle').textContent=t?'Edit transaction':'Add transaction';document.getElementById('txId').value=t?.id||'';document.getElementById('txType').value=t?.type||quickType||'Expense';updateCategories();document.getElementById('txDate').value=t?.date||dateNow();document.getElementById('txDesc').value=t?.desc||'';document.getElementById('txAmount').value=t?.amount??'';document.getElementById('txCategory').value=t?.category||allCategories(document.getElementById('txType').value)[0];document.getElementById('txAccount').value=t?.account||'';document.getElementById('txNotes').value=t?.notes||'';openModal('txModal')}
+function saveTx(){let type=txType.value,date=txDate.value,desc=txDesc.value.trim(),amount=Number(txAmount.value);if(!date||!desc||!(amount>0)){alert('Please enter a date, description and amount greater than zero.');return}let t={id:txId.value||crypto.randomUUID(),type,date,desc,amount,category:txCategory.value,account:txAccount.value.trim(),notes:txNotes.value.trim()};let i=state.tx.findIndex(x=>x.id===t.id);if(i>=0)state.tx[i]=t;else state.tx.push(t);closeModal('txModal');persist()}
+function deleteTx(id){if(confirm('Delete this transaction?')){state.tx=state.tx.filter(t=>t.id!==id);persist()}}
+function openBudget(){budgetCategory.innerHTML=allCategories('Expense').map(c=>`<option>${esc(c)}</option>`).join('');budgetAmount.value=state.budgets[budgetCategory.value]||'';budgetCategory.onchange=()=>budgetAmount.value=state.budgets[budgetCategory.value]||'';openModal('budgetModal')}
+function saveBudget(){let c=budgetCategory.value,n=Number(budgetAmount.value);if(!(n>0)){alert('Enter a budget greater than zero.');return}state.budgets[c]=n;closeModal('budgetModal');persist()}
+function render(){headMonth.textContent=new Date().toLocaleDateString('en-MY',{month:'long',year:'numeric'});filterMonth.value=filterMonth.value||monthNow();let m=monthTx(),inc=sum(m.filter(t=>t.type==='Income'),t=>t.amount),exp=sum(m.filter(t=>t.type==='Expense'),t=>t.amount);
+incomeTotal.textContent=money(inc);expenseTotal.textContent=money(exp);
+let savings=sum(state.tx.filter(t=>t.type==='Savings'),t=>t.amount),invest=sum(state.tx.filter(t=>t.type==='Investment'),t=>t.amount),liab=sum(state.tx.filter(t=>t.type==='Liability'),t=>t.amount);
+savingsTotal.textContent=money(savings);investmentTotal.textContent=money(invest);netWorth.textContent=money(savings+invest);
+let budget=sum(Object.values(state.budgets),Number),spent=exp,pct=budget?Math.min(100,spent/budget*100):0;budgetSummary.textContent=money(spent)+' / '+money(budget);budgetBar.style.width=pct+'%';budgetCaption.textContent=budget?(money(Math.max(0,budget-spent))+' remaining · '+pct.toFixed(0)+'% used'):'Set category budgets to start tracking.';
+recentList.innerHTML=txHTML([...m].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5));
+renderTransactions();renderBudgets();renderReports();renderCustomCategories();dataInfo.textContent=`${state.tx.length} transactions · ${Object.keys(state.budgets).length} budget categories · Stored in this browser on this device.`}
+function txHTML(arr){if(!arr.length)return '<div class="empty">No transactions yet.</div>';return arr.map(t=>`<div class="tx row"><div style="min-width:0"><div class="txname">${esc(t.desc)}</div><div class="small muted">${esc(t.date)} · ${esc(t.category)}${t.account?' · '+esc(t.account):''}</div><span class="pill">${esc(t.type)}</span></div><div style="text-align:right;white-space:nowrap"><b class="${t.type==='Income'?'pos':t.type==='Expense'||t.type==='Liability'?'neg':''}">${t.type==='Income'?'+':t.type==='Expense'||t.type==='Liability'?'−':''}${money(t.amount)}</b><div class="small"><a href="#" onclick="openTx('${t.id}');return false">Edit</a> · <a href="#" onclick="deleteTx('${t.id}');return false">Delete</a></div></div></div>`).join('')}
+function renderTransactions(){let mo=filterMonth.value||monthNow(),ty=filterType.value||'all';let a=state.tx.filter(t=>t.date.startsWith(mo)&&(ty==='all'||t.type===ty)).sort((x,y)=>y.date.localeCompare(x.date));transactionList.innerHTML=txHTML(a)}
+function renderBudgets(){let rows=Object.entries(state.budgets);if(!rows.length){budgetList.innerHTML='<div class="empty">No category budgets set yet.</div>';return}budgetList.innerHTML=rows.map(([c,b])=>{let s=sum(monthTx().filter(t=>t.type==='Expense'&&t.category===c),t=>t.amount),p=Math.min(100,s/b*100);return `<div class="tx"><div class="row"><b>${esc(c)}</b><span class="small">${money(s)} / ${money(b)}</span></div><div class="bar"><i style="width:${p}%;background:${p>100?'#b94b4b':'#1d7654'}"></i></div><div class="row small muted"><span>${p.toFixed(0)}% used</span><a href="#" onclick="deleteBudget('${esc(c)}');return false">Remove</a></div></div>`}).join('')}
+function deleteBudget(c){if(confirm('Remove this budget?')){delete state.budgets[c];persist()}}
+function renderReports(){let ex=monthTx().filter(t=>t.type==='Expense'),tot=sum(ex,t=>t.amount),groups={};ex.forEach(t=>groups[t.category]=(groups[t.category]||0)+t.amount);let entries=Object.entries(groups).sort((a,b)=>b[1]-a[1]);categoryReport.innerHTML=entries.length?entries.map(([c,v])=>`<div class="tx"><div class="row"><span>${esc(c)}</span><b>${money(v)}</b></div><div class="bar"><i style="width:${tot?v/tot*100:0}%"></i></div><div class="small muted">${tot?(v/tot*100).toFixed(1):0}% of spending</div></div>`).join(''):'<div class="empty">No expenses recorded this month.</div>';
+let ctx=chart.getContext('2d');ctx.clearRect(0,0,chart.width,chart.height);if(entries.length){let colors=['#1d7654','#7ba88e','#c49b54','#6d8eb0','#b77b78','#9b8bb8','#7d9894'];let total=tot||1,start=-Math.PI/2;entries.forEach(([c,v],i)=>{let end=start+v/total*Math.PI*2;ctx.beginPath();ctx.moveTo(300,120);ctx.arc(300,120,90,start,end);ctx.closePath();ctx.fillStyle=colors[i%colors.length];ctx.fill();start=end});ctx.fillStyle='#17251f';ctx.textAlign='center';ctx.font='bold 20px sans-serif';ctx.fillText(money(tot).replace('RM ',''),300,125);ctx.font='12px sans-serif';ctx.fillStyle='#718078';ctx.fillText('Expenses (RM)',300,145)}
+let months=[];for(let i=5;i>=0;i--){let d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);months.push(d.toISOString().slice(0,7))}cashflow.innerHTML=months.map(m=>{let a=state.tx.filter(t=>t.date.startsWith(m)),ii=sum(a.filter(t=>t.type==='Income'),t=>t.amount),ee=sum(a.filter(t=>t.type==='Expense'),t=>t.amount);return `<div class="tx row"><span>${new Date(m+'-01').toLocaleDateString('en-MY',{month:'short',year:'numeric'})}</span><span class="small"><b class="pos">${money(ii)}</b> income · <b class="neg">${money(ee)}</b> expense</span></div>`}).join('')}
+function backupJSON(){let blob=new Blob([JSON.stringify({app:'My Finances',version:1,exportedAt:new Date().toISOString(),data:state},null,2)],{type:'application/json'});download(blob,'my-finances-backup-'+dateNow()+'.json')}
+function exportCSV(){let rows=[['Date','Type','Description','Category','Amount (MYR)','Account','Notes'],...state.tx.map(t=>[t.date,t.type,t.desc,t.category,t.amount,t.account||'',t.notes||''])];let csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');download(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),'my-finances-transactions-'+dateNow()+'.csv')}
+function download(blob,name){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+restoreFile.addEventListener('change',async e=>{let f=e.target.files[0];if(!f)return;try{let j=JSON.parse(await f.text());if(!j.data||!Array.isArray(j.data.tx)||!j.data.budgets)throw Error();if(confirm('Importing will replace the data on this device. Continue?')){state=j.data;persist();alert('Backup imported.')} }catch(err){alert('This file does not look like a valid My Finances backup.')}e.target.value=''});
+function clearAll(){if(confirm('Permanently delete all transactions and budgets on this device? Export a backup first if needed.')){state={tx:[],budgets:{},customCategories:{}};persist()}}
+
+function addCategory(){let type=manageCategoryType.value,name=newCategoryName.value.trim();if(!name){alert('Enter a category name.');return}if(allCategories(type).some(c=>c.toLowerCase()===name.toLowerCase())){alert('That category already exists.');return}state.customCategories[type]=[...(state.customCategories[type]||[]),name];newCategoryName.value='';persist()}
+function renderCustomCategories(){let out=[];Object.entries(state.customCategories||{}).forEach(([type,arr])=>arr.forEach(name=>out.push(`<div class="tx row"><div><b>${esc(name)}</b><div class="small muted">${esc(type)}</div></div><div><button class="secondary" onclick="renameCategory('${esc(type)}','${esc(name)}')">Rename</button> <button class="danger" onclick="removeCategory('${esc(type)}','${esc(name)}')">Delete</button></div></div>`)));customCategoryList.innerHTML=out.join('')||'<div class="small muted">No custom categories yet.</div>'}
+function renameCategory(type,oldName){let n=prompt('Rename category:',oldName);if(!n||!n.trim())return;n=n.trim();if(allCategories(type).some(c=>c.toLowerCase()===n.toLowerCase())){alert('A category with that name already exists.');return}state.customCategories[type]=(state.customCategories[type]||[]).map(c=>c===oldName?n:c);state.tx.forEach(t=>{if(t.type===type&&t.category===oldName)t.category=n});if(state.budgets[oldName]!==undefined){state.budgets[n]=state.budgets[oldName];delete state.budgets[oldName]}persist()}
+function removeCategory(type,name){if(!confirm('Remove this category? Existing transactions will keep the category label in their history.'))return;state.customCategories[type]=(state.customCategories[type]||[]).filter(c=>c!==name);persist()}
+let csvRows=[],csvHeaders=[];
+function parseCSV(text){let rows=[],row=[],field='',quoted=false;for(let i=0;i<text.length;i++){let c=text[i],n=text[i+1];if(quoted){if(c==='"'&&n==='"'){field+='"';i++}else if(c==='"')quoted=false;else field+=c}else{if(c==='"')quoted=true;else if(c===','){row.push(field);field=''}else if(c==='\n'){row.push(field.replace(/\r$/,''));if(row.some(v=>v!==''))rows.push(row);row=[];field=''}else field+=c}}row.push(field.replace(/\r$/,''));if(row.some(v=>v!==''))rows.push(row);return rows}
+csvFile.addEventListener('change',async e=>{let f=e.target.files[0];if(!f)return;try{let rows=parseCSV(await f.text());if(rows.length<2)throw Error('No data rows');csvHeaders=rows[0].map((h,i)=>h.trim()||('Column '+(i+1)));csvRows=rows.slice(1);let guesses={date:/date|time/i,desc:/description|details|merchant|payee|name|memo/i,amount:/amount|value|sum|total/i,type:/type|transaction/i,category:/category|tag/i,account:/account|wallet|payment/i};let fields=[['date','Date (required)'],['desc','Description (required)'],['amount','Amount (required)'],['type','Type (optional)'],['category','Category (optional)'],['account','Account (optional)']];csvMapFields.innerHTML=fields.map(([k,label])=>{let guess=csvHeaders.findIndex(h=>guesses[k].test(h));return `<div class="${['date','desc','amount'].includes(k)?'full':''}"><label>${label}</label><select id="map_${k}"><option value="-1">— Not mapped —</option>${csvHeaders.map((h,i)=>`<option value="${i}" ${i===guess?'selected':''}>${esc(h)}</option>`).join('')}</select></div>`}).join('');openModal('csvModal')}catch(err){alert('Could not read this CSV. Please check that it has a header row and transaction rows.')}e.target.value=''});
+function parseDateCell(v){let x=String(v||'').trim();if(/^\d{4}-\d{2}-\d{2}$/.test(x))return x;let d=new Date(x);if(!isNaN(d))return d.toISOString().slice(0,10);let m=x.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);if(m){let yr=Number(m[3]);if(yr<100)yr+=2000;return `${yr}-${String(m[2]).padStart(2,'0')}-${String(m[1]).padStart(2,'0')}`}return ''}
+function confirmCSVImport(){let idx=k=>Number(document.getElementById('map_'+k).value);let di=idx('date'),si=idx('desc'),ai=idx('amount');if([di,si,ai].some(x=>x<0)){alert('Please map Date, Description and Amount.');return}let ti=idx('type'),ci=idx('category'),aci=idx('account'),added=0,skipped=0;csvRows.forEach(r=>{let date=parseDateCell(r[di]),desc=String(r[si]||'').trim(),raw=String(r[ai]||'').replace(/[RM$,\s]/g,''),amount=Number(raw);if(!date||!desc||!Number.isFinite(amount)||amount===0){skipped++;return}let type='Expense';if(ti>=0){let v=String(r[ti]||'').toLowerCase();if(v.includes('income')||v.includes('credit')||v.includes('salary'))type='Income';else if(v.includes('saving'))type='Savings';else if(v.includes('invest'))type='Investment';else if(v.includes('liabil')||v.includes('loan'))type='Liability'}let cat=ci>=0&&String(r[ci]||'').trim()?String(r[ci]).trim():allCategories(type).slice(-1)[0];state.tx.push({id:crypto.randomUUID(),date,desc,amount:Math.abs(amount),type,category:cat,account:aci>=0?String(r[aci]||'').trim():'',notes:'Imported from CSV'});added++});closeModal('csvModal');persist();alert(`Imported ${added} transaction(s). Skipped ${skipped} row(s). Please review transaction types and categories, especially if your source CSV uses different labels.`);csvRows=[]}
+
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+filterMonth.addEventListener('change',renderTransactions);filterType.addEventListener('change',renderTransactions);
+txDate.value=dateNow();render();
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body></html>
