@@ -117,6 +117,11 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 <div class="modal" id="budgetModal"><div class="sheet"><div class="row"><h2>Set category budget</h2><button class="secondary" onclick="closeModal('budgetModal')">Close</button></div>
  <label>Expense category</label><select id="budgetCategory"></select><label>Monthly limit (RM)</label><input id="budgetAmount" type="number" min="0" step="0.01" placeholder="e.g. 500"><div class="actions"><button onclick="saveBudget()">Save budget</button><button class="secondary" onclick="closeModal('budgetModal')">Cancel</button></div>
  </div></div>
+<div class="modal" id="csvModal"><div class="sheet"><div class="row"><h2>Map CSV columns</h2><button class="secondary" onclick="closeModal('csvModal')">Close</button></div>
+ <p class="small muted">Match the columns from your CSV file to the transaction fields. Date, Description and Amount are required.</p>
+ <div class="formgrid" id="csvMapFields"></div>
+ <div class="actions"><button onclick="confirmCSVImport()">Import transactions</button><button class="secondary" onclick="closeModal('csvModal')">Cancel</button></div>
+ </div></div>
 <script>
 const KEY='myFinancesV1';
 const categories={
@@ -127,7 +132,15 @@ const categories={
  Liability:['Credit Card Payment','Loan Payment','Other Liability']
 };
 let state=load();
-function load(){try{return JSON.parse(localStorage.getItem(KEY))||{tx:[],budgets:{}}}catch(e){return {tx:[],budgets:{}}}}
+function load(){
+ try {
+  const saved=JSON.parse(localStorage.getItem(KEY))||{};
+  return {tx:Array.isArray(saved.tx)?saved.tx:[],budgets:saved.budgets||{},customCategories:saved.customCategories||{}};
+ } catch(e) {
+  return {tx:[],budgets:{},customCategories:{}};
+ }
+}
+function allCategories(type){return [...(categories[type]||[]),...((state.customCategories||{})[type]||[])];}
 function persist(){localStorage.setItem(KEY,JSON.stringify(state));render()}
 function money(n){return 'RM '+Number(n||0).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function dateNow(){return new Date().toISOString().slice(0,10)}
