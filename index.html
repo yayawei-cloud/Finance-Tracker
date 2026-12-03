@@ -672,9 +672,12 @@ async function initialiseUser(user){
    status('Cloud sync: initial data uploaded ✓');
  }else{
    const cloud=snap.data().data;
-   if(!hasInitialised){
+   const decisionKey='financeCloudInitialChoice_'+user.uid;
+   const decisionMade=localStorage.getItem(decisionKey)==='yes';
+   if(!decisionMade){
      const useCloud=confirm('Cloud data already exists for this account.\n\nChoose OK to load the cloud copy onto this device. Choose Cancel to upload this device’s local copy and replace the cloud copy. Export a JSON backup first if unsure.');
      if(useCloud&&validState(cloud)){
+       localStorage.setItem(decisionKey,'yes');
        localStorage.setItem('myFinancesV1',JSON.stringify(cloud));
        if(typeof window.reloadFinanceState==='function')window.reloadFinanceState();
        else location.reload();
@@ -682,6 +685,13 @@ async function initialiseUser(user){
      }else{
        const localData=validState(local)?local:{tx:[],budgets:{},customCategories:{},savings:[],investments:[],fixedDeposits:[]};
        await setDoc(cloudRef,{data:localData,updatedAt:serverTimestamp(),schemaVersion:1});
+       localStorage.setItem(decisionKey,'yes');
+     }
+   }else{
+     // This device has already completed its first cloud/local choice: cloud is now authoritative on startup.
+     if(validState(cloud)){
+       localStorage.setItem('myFinancesV1',JSON.stringify(cloud));
+       if(typeof window.reloadFinanceState==='function')window.reloadFinanceState();
      }
    }
    status('Cloud sync: connected ✓');
