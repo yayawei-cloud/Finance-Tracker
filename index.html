@@ -123,6 +123,42 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
  <div class="actions"><button onclick="confirmCSVImport()">Import transactions</button><button class="secondary" onclick="closeModal('csvModal')">Cancel</button></div>
  </div></div>
 <script>
+// Explicit DOM references for Safari and other browsers; do not rely on window[id] globals.
+const headMonth=document.getElementById('headMonth');
+const netWorth=document.getElementById('netWorth');
+const incomeTotal=document.getElementById('incomeTotal');
+const expenseTotal=document.getElementById('expenseTotal');
+const savingsTotal=document.getElementById('savingsTotal');
+const investmentTotal=document.getElementById('investmentTotal');
+const budgetSummary=document.getElementById('budgetSummary');
+const budgetBar=document.getElementById('budgetBar');
+const budgetCaption=document.getElementById('budgetCaption');
+const recentList=document.getElementById('recentList');
+const filterMonth=document.getElementById('filterMonth');
+const filterType=document.getElementById('filterType');
+const transactionList=document.getElementById('transactionList');
+const budgetList=document.getElementById('budgetList');
+const chart=document.getElementById('chart');
+const categoryReport=document.getElementById('categoryReport');
+const cashflow=document.getElementById('cashflow');
+const restoreFile=document.getElementById('restoreFile');
+const csvFile=document.getElementById('csvFile');
+const manageCategoryType=document.getElementById('manageCategoryType');
+const newCategoryName=document.getElementById('newCategoryName');
+const customCategoryList=document.getElementById('customCategoryList');
+const dataInfo=document.getElementById('dataInfo');
+const txTitle=document.getElementById('txTitle');
+const txId=document.getElementById('txId');
+const txType=document.getElementById('txType');
+const txDate=document.getElementById('txDate');
+const txDesc=document.getElementById('txDesc');
+const txAmount=document.getElementById('txAmount');
+const txCategory=document.getElementById('txCategory');
+const txAccount=document.getElementById('txAccount');
+const txNotes=document.getElementById('txNotes');
+const budgetCategory=document.getElementById('budgetCategory');
+const budgetAmount=document.getElementById('budgetAmount');
+const csvMapFields=document.getElementById('csvMapFields');
 const KEY='myFinancesV1';
 const categories={
  Expense:['Food & Dining','Groceries','Transport','Fuel','Car','Housing','Utilities','Shopping','Healthcare','Insurance','Entertainment','Travel','Education','Family','Personal Care','Other'],
