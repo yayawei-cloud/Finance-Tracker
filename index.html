@@ -55,7 +55,7 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 <main>
 <section class="tab active" id="dashboard">
  <div class="panel">
-  <div class="eyebrow">Savings + investment contributions recorded</div><div class="networth" id="netWorth">RM 0.00</div><div class="small muted">Cumulative entries recorded; not live account or portfolio balances</div>
+  <div class="eyebrow">Fixed deposits + investment cost recorded</div><div class="networth" id="netWorth">RM 0.00</div><div class="small muted">Includes fixed deposit principal and investment purchase cost; not live account or portfolio balances</div>
   <div class="metrics" style="margin-top:16px">
    <div class="metric"><span class="small muted">Income this month</span><strong class="pos" id="incomeTotal">RM 0.00</strong></div>
    <div class="metric"><span class="small muted">Expenses this month</span><strong class="neg" id="expenseTotal">RM 0.00</strong></div>
@@ -95,14 +95,15 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 <section class="tab" id="portfolio">
  <div class="sectionhead"><h2>Savings & Investments</h2></div>
  <div class="panel">
-  <div class="row"><div><div class="eyebrow">Total savings recorded</div><div class="networth" style="font-size:25px" id="portfolioSavingsTotal">RM 0.00</div></div><button onclick="openSavings()">＋ Add savings</button></div>
+  <div class="row"><div><div class="eyebrow">Fixed deposit principal</div><div class="networth" style="font-size:25px" id="portfolioFixedDepositTotal">RM 0.00</div></div><button onclick="openFixedDeposit()">＋ Add deposit</button></div>
+  <p class="small muted">Principal is tracked separately from interest. Interest is added to Savings Contributions only when the deposit reaches maturity.</p>
  </div>
  <div class="panel">
   <div class="row"><div><div class="eyebrow">Total investment cost recorded</div><div class="networth" style="font-size:25px" id="portfolioInvestmentTotal">RM 0.00</div></div><button onclick="openInvestment()">＋ Add investment</button></div>
   <p class="small muted">Investment total is based on purchase price × quantity + fees. It does not represent live market value.</p>
  </div>
- <div class="sectionhead"><h2>Savings history</h2></div>
- <div class="panel" id="savingsList"><div class="empty">No savings entries yet.</div></div>
+ <div class="sectionhead"><h2>Fixed deposit history</h2></div>
+ <div class="panel" id="fixedDepositList"><div class="empty">No fixed deposits yet.</div></div>
  <div class="sectionhead"><h2>Investment history</h2></div>
  <div class="panel" id="investmentList"><div class="empty">No investment entries yet.</div></div>
 </section>
@@ -161,6 +162,23 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
   <div class="full"><label>Notes (optional)</label><input id="savingNotes" placeholder="Additional details"></div>
  </div>
  <div class="actions"><button onclick="saveSavings()">Save savings</button><button class="secondary" onclick="closeModal('savingsModal')">Cancel</button></div>
+</div></div>
+<div class="modal" id="fixedDepositModal"><div class="sheet">
+ <div class="row"><h2 id="fixedDepositModalTitle">Add fixed deposit</h2><button class="secondary" onclick="closeModal('fixedDepositModal')">Close</button></div>
+ <input id="fdId" type="hidden">
+ <div class="formgrid">
+  <div><label>Deposit date</label><input id="fdDate" type="date" onchange="updateFixedDepositPreview()"></div>
+  <div><label>Bank</label><input id="fdBank" placeholder="e.g. Maybank"></div>
+  <div><label>Deposit amount (RM)</label><input id="fdPrincipal" type="number" min="0" step="0.01" placeholder="0.00" oninput="updateFixedDepositPreview()"></div>
+  <div><label>Interest rate (% p.a.)</label><input id="fdRate" type="number" min="0" step="0.01" placeholder="e.g. 3.50" oninput="updateFixedDepositPreview()"></div>
+  <div><label>Deposit period (months)</label><input id="fdMonths" type="number" min="1" step="1" placeholder="e.g. 6" oninput="updateFixedDepositPreview()"></div>
+  <div><label>Maturity date</label><input id="fdMaturity" type="date" readonly></div>
+  <div><label>Expected interest (RM)</label><input id="fdInterest" type="number" readonly></div>
+  <div><label>Maturity amount (RM)</label><input id="fdMaturityAmount" type="number" readonly></div>
+  <div class="full"><label>Notes (optional)</label><input id="fdNotes" placeholder="Additional details"></div>
+ </div>
+ <p class="small muted">Estimated using simple interest: principal × annual rate × months ÷ 12. Status and days remaining are calculated automatically from the maturity date.</p>
+ <div class="actions"><button onclick="saveFixedDeposit()">Save deposit</button><button class="secondary" onclick="closeModal('fixedDepositModal')">Cancel</button></div>
 </div></div>
 <div class="modal" id="investmentModal"><div class="sheet">
  <div class="row"><h2 id="investmentModalTitle">Add investment</h2><button class="secondary" onclick="closeModal('investmentModal')">Close</button></div>
@@ -233,9 +251,9 @@ let state=load();
 function load(){
  try {
   const saved=JSON.parse(localStorage.getItem(KEY))||{};
-  return {tx:Array.isArray(saved.tx)?saved.tx:[],budgets:saved.budgets||{},customCategories:saved.customCategories||{},savings:Array.isArray(saved.savings)?saved.savings:[],investments:Array.isArray(saved.investments)?saved.investments:[]};
+  return {tx:Array.isArray(saved.tx)?saved.tx:[],budgets:saved.budgets||{},customCategories:saved.customCategories||{},savings:Array.isArray(saved.savings)?saved.savings:[],investments:Array.isArray(saved.investments)?saved.investments:[],fixedDeposits:Array.isArray(saved.fixedDeposits)?saved.fixedDeposits:[]};
  } catch(e) {
-  return {tx:[],budgets:{},customCategories:{}};
+  return {tx:[],budgets:{},customCategories:{},savings:[],investments:[],fixedDeposits:[]};
  }
 }
 function allCategories(type){return [...(categories[type]||[]),...((state.customCategories||{})[type]||[])];}
@@ -302,8 +320,8 @@ let months=[];for(let i=5;i>=0;i--){let d=new Date();d.setDate(1);d.setMonth(d.g
 function backupJSON(){let blob=new Blob([JSON.stringify({app:'My Finances',version:1,exportedAt:new Date().toISOString(),data:state},null,2)],{type:'application/json'});download(blob,'my-finances-backup-'+dateNow()+'.json')}
 function exportCSV(){let rows=[['Date','Type','Description','Category','Amount (MYR)','Account','Notes'],...state.tx.map(t=>[t.date,t.type,t.desc,t.category,t.amount,t.account||'',t.notes||''])];let csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');download(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),'my-finances-transactions-'+dateNow()+'.csv')}
 function download(blob,name){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-restoreFile.addEventListener('change',async e=>{let f=e.target.files[0];if(!f)return;try{let j=JSON.parse(await f.text());if(!j.data||!Array.isArray(j.data.tx))throw Error();if(confirm('Importing will replace the data on this device. Continue?')){state={...j.data,savings:Array.isArray(j.data.savings)?j.data.savings:[],investments:Array.isArray(j.data.investments)?j.data.investments:[],budgets:j.data.budgets||{},customCategories:j.data.customCategories||{}};normaliseNewData();persist();alert('Backup imported.')} }catch(err){alert('This file does not look like a valid My Finances backup.')}e.target.value=''});
-function clearAll(){if(confirm('Permanently delete all transactions and budgets on this device? Export a backup first if needed.')){state={tx:[],budgets:{},customCategories:{},savings:[],investments:[]};persist()}}
+restoreFile.addEventListener('change',async e=>{let f=e.target.files[0];if(!f)return;try{let j=JSON.parse(await f.text());if(!j.data||!Array.isArray(j.data.tx))throw Error();if(confirm('Importing will replace the data on this device. Continue?')){state={...j.data,savings:Array.isArray(j.data.savings)?j.data.savings:[],investments:Array.isArray(j.data.investments)?j.data.investments:[],fixedDeposits:Array.isArray(j.data.fixedDeposits)?j.data.fixedDeposits:[],budgets:j.data.budgets||{},customCategories:j.data.customCategories||{}};normaliseNewData();persist();alert('Backup imported.')} }catch(err){alert('This file does not look like a valid My Finances backup.')}e.target.value=''});
+function clearAll(){if(confirm('Permanently delete all transactions and budgets on this device? Export a backup first if needed.')){state={tx:[],budgets:{},customCategories:{},savings:[],investments:[],fixedDeposits:[]};persist()}}
 
 function addCategory(){let type=manageCategoryType.value,name=newCategoryName.value.trim();if(!name){alert('Enter a category name.');return}if(allCategories(type).some(c=>c.toLowerCase()===name.toLowerCase())){alert('That category already exists.');return}state.customCategories[type]=[...(state.customCategories[type]||[]),name];newCategoryName.value='';persist()}
 function renderCustomCategories(){let out=[];Object.entries(state.customCategories||{}).forEach(([type,arr])=>arr.forEach(name=>out.push(`<div class="tx row"><div><b>${esc(name)}</b><div class="small muted">${esc(type)}</div></div><div><button class="secondary" onclick="renameCategory('${esc(type)}','${esc(name)}')">Rename</button> <button class="danger" onclick="removeCategory('${esc(type)}','${esc(name)}')">Delete</button></div></div>`)));customCategoryList.innerHTML=out.join('')||'<div class="small muted">No custom categories yet.</div>'}
@@ -323,7 +341,8 @@ const accumulationChart=document.getElementById('accumulationChart');
 const chartMonthLabel=document.getElementById('chartMonthLabel');
 const chartCumulative=document.getElementById('chartCumulative');
 const nextChartMonth=document.getElementById('nextChartMonth');
-const portfolioSavingsTotal=document.getElementById('portfolioSavingsTotal');
+const portfolioFixedDepositTotal=document.getElementById('portfolioFixedDepositTotal');
+const fixedDepositList=document.getElementById('fixedDepositList');
 const portfolioInvestmentTotal=document.getElementById('portfolioInvestmentTotal');
 const savingsList=document.getElementById('savingsList');
 const investmentList=document.getElementById('investmentList');
@@ -332,6 +351,7 @@ let selectedChartMonth=monthNow();
 function normaliseNewData(){
  if(!Array.isArray(state.savings))state.savings=[];
  if(!Array.isArray(state.investments))state.investments=[];
+ if(!Array.isArray(state.fixedDeposits))state.fixedDeposits=[];
  if(!state.customCategories)state.customCategories={};
  // Move legacy Savings / Investment transactions into their dedicated records once.
  const keep=[];
@@ -465,12 +485,59 @@ function saveInvestment(){
  closeModal('investmentModal');persist();
 }
 function deleteInvestment(id){if(confirm('Delete this investment entry?')){state.investments=state.investments.filter(x=>x.id!==id);persist()}}
+function addMonthsToDate(dateStr, months){
+ const d=new Date(dateStr+'T12:00:00');
+ const day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+Number(months));
+ const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,last));
+ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function fdCalculated(x){
+ const maturity=x.maturityDate||addMonthsToDate(x.date,x.months);
+ const principal=Number(x.principal)||0, rate=Number(x.rate)||0, months=Number(x.months)||0;
+ const interest=Number((principal*(rate/100)*(months/12)).toFixed(2));
+ const today=dateNow();
+ const days=Math.ceil((new Date(maturity+'T00:00:00')-new Date(today+'T00:00:00'))/86400000);
+ return {maturity,interest,amount:principal+interest,days,matured:days<=0};
+}
+function updateFixedDepositPreview(){
+ const date=document.getElementById('fdDate').value, months=Number(document.getElementById('fdMonths').value)||0;
+ const principal=Number(document.getElementById('fdPrincipal').value)||0,rate=Number(document.getElementById('fdRate').value)||0;
+ const maturity=date&&months>0?addMonthsToDate(date,months):'';
+ document.getElementById('fdMaturity').value=maturity;
+ const interest=Number((principal*(rate/100)*(months/12)).toFixed(2));
+ document.getElementById('fdInterest').value=interest.toFixed(2);
+ document.getElementById('fdMaturityAmount').value=(principal+interest).toFixed(2);
+}
+function openFixedDeposit(id){
+ const x=state.fixedDeposits.find(v=>v.id===id);
+ document.getElementById('fixedDepositModalTitle').textContent=x?'Edit fixed deposit':'Add fixed deposit';
+ document.getElementById('fdId').value=x?.id||'';
+ document.getElementById('fdDate').value=x?.date||dateNow();
+ document.getElementById('fdBank').value=x?.bank||'';
+ document.getElementById('fdPrincipal').value=x?.principal??'';
+ document.getElementById('fdRate').value=x?.rate??'';
+ document.getElementById('fdMonths').value=x?.months??'';
+ document.getElementById('fdNotes').value=x?.notes||'';
+ updateFixedDepositPreview();openModal('fixedDepositModal');
+}
+function saveFixedDeposit(){
+ const date=document.getElementById('fdDate').value,bank=document.getElementById('fdBank').value.trim();
+ const principal=Number(document.getElementById('fdPrincipal').value),rate=Number(document.getElementById('fdRate').value),months=Number(document.getElementById('fdMonths').value);
+ if(!date||!bank||!Number.isFinite(principal)||principal<=0||!Number.isFinite(rate)||rate<0||!Number.isInteger(months)||months<1){alert('Please enter the deposit date, bank, positive deposit amount, valid annual interest rate and deposit period in whole months.');return}
+ const id=document.getElementById('fdId').value||crypto.randomUUID();
+ const item={id,date,bank,principal,rate,months,maturityDate:addMonthsToDate(date,months),notes:document.getElementById('fdNotes').value.trim()};
+ const idx=state.fixedDeposits.findIndex(v=>v.id===id);if(idx>=0)state.fixedDeposits[idx]=item;else state.fixedDeposits.push(item);
+ closeModal('fixedDepositModal');persist();
+}
+function deleteFixedDeposit(id){if(confirm('Delete this fixed deposit record?')){state.fixedDeposits=state.fixedDeposits.filter(x=>x.id!==id);persist()}}
+function maturedFixedDepositInterest(){return sum(state.fixedDeposits.filter(x=>fdCalculated(x).matured),x=>fdCalculated(x).interest)}
 function renderPortfolio(){
- const s=sum(state.savings,x=>Number(x.amount)||0),i=sum(state.investments,x=>Number(x.totalCost)||0);
- portfolioSavingsTotal.textContent=money(s);portfolioInvestmentTotal.textContent=money(i);
- savingsList.innerHTML=state.savings.length?[...state.savings].sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<div class="tx row"><div style="min-width:0"><b>${esc(x.destination||'Savings deposit')}</b><div class="small muted">${esc(x.date)}${x.notes?' · '+esc(x.notes):''}</div></div><div style="text-align:right;white-space:nowrap"><b class="pos">${money(x.amount)}</b><div class="small"><a href="#" onclick="openSavings('${x.id}');return false">Edit</a> · <a href="#" onclick="deleteSavings('${x.id}');return false">Delete</a></div></div></div>`).join(''):'<div class="empty">No savings entries yet. Add your first savings deposit.</div>';
+ const principal=sum(state.fixedDeposits,x=>Number(x.principal)||0),i=sum(state.investments,x=>Number(x.totalCost)||0);
+ portfolioFixedDepositTotal.textContent=money(principal);portfolioInvestmentTotal.textContent=money(i);
+ fixedDepositList.innerHTML=state.fixedDeposits.length?[...state.fixedDeposits].sort((a,b)=>b.date.localeCompare(a.date)).map(x=>{const c=fdCalculated(x),status=c.matured?'<span class="pill" style="background:#e5f2eb;color:#1d7654">Matured</span>':`<span class="pill" style="background:#fff3d6;color:#946200">${c.days} days to maturity</span>`;return `<div class="tx"><div class="row"><div style="min-width:0"><b>${esc(x.bank)}</b><div class="small muted">Started ${esc(x.date)} · RM ${Number(x.principal).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2})} · ${Number(x.rate).toFixed(2)}% p.a.</div><div class="small muted">${Number(x.months)} months · Maturity: ${esc(c.maturity)}</div></div><div style="text-align:right;white-space:nowrap">${status}</div></div><div class="row" style="margin-top:8px"><span class="small muted">${c.matured?'Interest earned':'Expected interest'}: <b class="pos">${money(c.interest)}</b></span><b>${money(c.amount)}</b></div>${x.notes?`<div class="small muted">${esc(x.notes)}</div>`:''}<div class="small" style="margin-top:5px"><a href="#" onclick="openFixedDeposit('${x.id}');return false">Edit</a> · <a href="#" onclick="deleteFixedDeposit('${x.id}');return false">Delete</a></div></div>`}).join(''):'<div class="empty">No fixed deposits recorded yet.</div>';
  investmentList.innerHTML=state.investments.length?[...state.investments].sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<div class="tx"><div class="row"><div style="min-width:0"><b>${esc(x.ticker||'Investment')}</b><div class="small muted">${esc(x.date)} · ${esc(x.platform||'Other')}</div></div><b>${money(x.totalCost)}</b></div><div class="small muted" style="margin-top:5px">${Number(x.lots||0)} lot(s) × ${Number(x.unitsPerLot||100)} units · ${money(x.price||0)} / unit · Fees ${money(x.fees||0)}${x.notes?' · '+esc(x.notes):''}</div><div class="small" style="margin-top:5px"><a href="#" onclick="openInvestment('${x.id}');return false">Edit</a> · <a href="#" onclick="deleteInvestment('${x.id}');return false">Delete</a></div></div>`).join(''):'<div class="empty">No investment entries yet. Add your first purchase.</div>';
 }
+
 function render(){
  headMonth.textContent=monthLabel(monthNow());
  filterMonth.value=filterMonth.value||monthNow();
@@ -478,12 +545,12 @@ function render(){
  const inc=sum(m.filter(t=>t.type==='Income'),t=>Number(t.amount)||0);
  const exp=sum(m.filter(t=>t.type==='Expense'),t=>Number(t.amount)||0);
  incomeTotal.textContent=money(inc);expenseTotal.textContent=money(exp);
- savingsTotal.textContent=money(sum(state.savings,x=>Number(x.amount)||0));
+ savingsTotal.textContent=money(sum(state.savings,x=>Number(x.amount)||0)+maturedFixedDepositInterest());
  investmentTotal.textContent=money(sum(state.investments,x=>Number(x.totalCost)||0));
- netWorth.textContent=money(sum(state.savings,x=>Number(x.amount)||0)+sum(state.investments,x=>Number(x.totalCost)||0));
+ netWorth.textContent=money(sum(state.savings,x=>Number(x.amount)||0)+sum(state.fixedDeposits,x=>Number(x.principal)||0)+maturedFixedDepositInterest()+sum(state.investments,x=>Number(x.totalCost)||0));
  recentList.innerHTML=txHTML([...m].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5));
  renderTransactions();renderReports();renderPortfolio();renderAccumulationChart();renderCustomCategories();
- dataInfo.textContent=`${state.tx.length} income / expense transactions · ${state.savings.length} savings entries · ${state.investments.length} investment entries · Stored in this browser on this device.`;
+ dataInfo.textContent=`${state.tx.length} income / expense transactions · ${state.fixedDeposits.length} fixed deposits · ${state.investments.length} investment entries · Stored in this browser on this device.`;
 }
 function txHTML(arr){
  if(!arr.length)return '<div class="empty">No transactions yet.</div>';
