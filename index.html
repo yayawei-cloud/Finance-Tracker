@@ -49,7 +49,7 @@ canvas{width:100%;height:210px}.empty{text-align:center;padding:24px 8px;color:v
 hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 @media(min-width:650px){body{padding-bottom:24px}.nav{position:sticky;top:65px;bottom:auto;max-width:760px;margin:0 auto;border:1px solid var(--line);border-radius:14px;padding:6px}.nav button{flex:1;flex-direction:row;font-size:13px}.nav .ico{font-size:16px}.modal{align-items:center}.sheet{border-radius:22px}}
 .tx-day{background:#eef4f1;border:1px solid #d8e5de;border-radius:10px;padding:11px 12px;margin-bottom:12px}.tx-day .eyebrow{color:#285d48;font-weight:750;letter-spacing:.06em}
-.category-bar-row{padding:12px 0;border-bottom:1px solid var(--line)}.category-bar-row:last-child{border-bottom:0}.category-track{height:12px;background:#edf1ed;border-radius:20px;overflow:hidden;margin:8px 0 5px}.category-track>i{height:100%;display:block;background:var(--green);border-radius:20px;min-width:2px}
+.cashflow-scroll{max-height:420px;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding-right:4px}.cashflow-grid{display:grid;grid-template-columns:minmax(76px,1fr) minmax(88px,1fr) minmax(88px,1fr) minmax(100px,1.15fr);gap:8px;align-items:center;min-width:390px}.cashflow-grid-row{display:grid;grid-template-columns:minmax(76px,1fr) minmax(88px,1fr) minmax(88px,1fr) minmax(100px,1.15fr);gap:8px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);font-size:13px}.cashflow-grid-head{position:sticky;top:0;background:var(--panel);z-index:1;padding:9px 0;border-bottom:1px solid var(--line);font-size:11px;color:var(--muted)}.cashflow-grid-row span,.cashflow-grid-row b{text-align:right;white-space:nowrap}.cashflow-grid-row>b:first-child,.cashflow-grid-head>b:first-child{text-align:left}.cashflow-scroll::-webkit-scrollbar{width:8px}.cashflow-scroll::-webkit-scrollbar-thumb{background:#aab8af;border-radius:8px}.cashflow-scroll::-webkit-scrollbar-track{background:#edf1ed;border-radius:8px}.category-bar-row{padding:12px 0;border-bottom:1px solid var(--line)}.category-bar-row:last-child{border-bottom:0}.category-track{height:12px;background:#edf1ed;border-radius:20px;overflow:hidden;margin:8px 0 5px}.category-track>i{height:100%;display:block;background:var(--green);border-radius:20px;min-width:2px}
 </style>
 </head>
 <body>
@@ -605,7 +605,21 @@ function renderReports(){
  categoryReport.innerHTML=entries.length?entries.map(([c,v])=>`<div class="category-bar-row"><div class="row"><b>${esc(c)}</b><b>${money(v)}</b></div><div class="category-track"><i style="width:${tot?v/tot*100:0}%"></i></div><div class="small muted">${tot?(v/tot*100).toFixed(1):0}% of monthly spending</div></div>`).join(''):'<div class="empty">No expenses recorded for this month.</div>';
  const inc=sum(selectedTx.filter(t=>t.type==='Income'),t=>Number(t.amount)||0);
  const net=inc-tot;
- cashflow.innerHTML=`<div class="tx row"><span>Income</span><b class="pos">${money(inc)}</b></div><div class="tx row"><span>Expenses</span><b class="neg">${money(tot)}</b></div><div class="tx row"><b>Net cash flow</b><b class="${net>=0?'pos':'neg'}">${net<0?'−':''}${money(Math.abs(net))}</b></div>`;
+ const dated=state.tx.map(t=>String(t.date||'').slice(0,7)).filter(m=>/^\d{4}-\d{2}$/.test(m));
+ const first=dated.length?dated.sort()[0]:monthNow();
+ const last=monthNow();
+ const months=[];
+ let cursor=new Date(first+'-01T12:00:00'),finish=new Date(last+'-01T12:00:00');
+ while(cursor<=finish){months.push(cursor.getFullYear()+'-'+String(cursor.getMonth()+1).padStart(2,'0'));cursor.setMonth(cursor.getMonth()+1);}
+ const rows=months.map(m=>{
+  const items=state.tx.filter(t=>String(t.date||'').startsWith(m));
+  const income=sum(items.filter(t=>t.type==='Income'),t=>Number(t.amount)||0);
+  const expense=sum(items.filter(t=>t.type==='Expense'),t=>Number(t.amount)||0);
+  const balance=income-expense;
+  const label=new Date(m+'-01T12:00:00').toLocaleDateString('en-MY',{month:'short',year:'numeric'});
+  return `<div class=\"cashflow-grid-row\"><b>${label}</b><span class=\"pos\">${money(income)}</span><span class=\"neg\">${money(expense)}</span><b class=\"${balance>=0?'pos':'neg'}\">${balance<0?'−':''}${money(Math.abs(balance))}</b></div>`;
+ }).join('');
+ cashflow.innerHTML=`<div class=\"cashflow-scroll\"><div class=\"cashflow-grid cashflow-grid-head\"><b>Month</b><b>Income</b><b>Expenses</b><b>Net cash flow</b></div>${rows||'<div class=\"empty\">No monthly data available.</div>'}</div>`;
 }
 txDate.value=dateNow();render();
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
