@@ -49,6 +49,7 @@ canvas{width:100%;height:210px}.empty{text-align:center;padding:24px 8px;color:v
 hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 @media(min-width:650px){body{padding-bottom:24px}.nav{position:sticky;top:65px;bottom:auto;max-width:760px;margin:0 auto;border:1px solid var(--line);border-radius:14px;padding:6px}.nav button{flex:1;flex-direction:row;font-size:13px}.nav .ico{font-size:16px}.modal{align-items:center}.sheet{border-radius:22px}}
 .tx-day{background:#eef4f1;border:1px solid #d8e5de;border-radius:10px;padding:11px 12px;margin-bottom:12px}.tx-day .eyebrow{color:#285d48;font-weight:750;letter-spacing:.06em}
+.category-bar-row{padding:12px 0;border-bottom:1px solid var(--line)}.category-bar-row:last-child{border-bottom:0}.category-track{height:12px;background:#edf1ed;border-radius:20px;overflow:hidden;margin:8px 0 5px}.category-track>i{height:100%;display:block;background:var(--green);border-radius:20px;min-width:2px}
 </style>
 </head>
 <body>
@@ -109,8 +110,13 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
  <div class="panel" id="investmentList"><div class="empty">No investment entries yet.</div></div>
 </section>
 <section class="tab" id="reports">
- <div class="sectionhead"><h2>Reports</h2><span class="small muted">Current month</span></div>
- <div class="panel"><div class="eyebrow">Spending by category</div><canvas id="chart" width="600" height="250"></canvas><div id="categoryReport"></div></div>
+ <div class="sectionhead"><h2>Reports</h2><span class="small muted">Monthly summary</span></div>
+ <div class="panel"><div class="row" style="gap:8px">
+  <button class="secondary" onclick="shiftReportMonth(-1)" aria-label="Previous report month">‹</button>
+  <b id="reportMonthLabel" style="text-align:center;flex:1">Current month</b>
+  <button class="secondary" id="nextReportMonth" onclick="shiftReportMonth(1)" aria-label="Next report month">›</button>
+ </div></div>
+ <div class="panel"><div class="eyebrow">Spending by category</div><div id="categoryReport"></div></div>
  <div class="panel"><div class="eyebrow">Monthly cash flow</div><div id="cashflow"></div></div>
 </section>
 <section class="tab" id="settings">
@@ -249,6 +255,7 @@ const categories={
  Liability:['Credit Card Payment','Loan Payment','Other Liability']
 };
 let state=load();
+let reportMonth=monthNow();
 function load(){
  try {
   const saved=JSON.parse(localStorage.getItem(KEY))||{};
@@ -578,18 +585,28 @@ function renderTransactions(){
    '</div>';
  }).join('');
 }
+function shiftReportMonth(delta){
+ const d=new Date(reportMonth+'-01T12:00:00');
+ d.setMonth(d.getMonth()+delta);
+ const candidate=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+ if(candidate<=monthNow())reportMonth=candidate;
+ renderReports();
+}
 function renderReports(){
- const ex=state.tx.filter(t=>t.date?.startsWith(monthNow())&&t.type==='Expense');
+ const selected=reportMonth||monthNow();
+ reportMonthLabel.textContent=monthLabel(selected);
+ nextReportMonth.disabled=selected>=monthNow();
+ nextReportMonth.style.opacity=nextReportMonth.disabled?'.45':'1';
+ const selectedTx=state.tx.filter(t=>t.date?.startsWith(selected));
+ const ex=selectedTx.filter(t=>t.type==='Expense');
  const tot=sum(ex,t=>Number(t.amount)||0),groups={};
  ex.forEach(t=>groups[t.category||'Other']=(groups[t.category||'Other']||0)+(Number(t.amount)||0));
  const entries=Object.entries(groups).sort((a,b)=>b[1]-a[1]);
- categoryReport.innerHTML=entries.length?entries.map(([c,v])=>`<div class="tx"><div class="row"><span>${esc(c)}</span><b>${money(v)}</b></div><div class="bar"><i style="width:${tot?v/tot*100:0}%"></i></div><div class="small muted">${tot?(v/tot*100).toFixed(1):0}% of spending</div></div>`).join(''):'<div class="empty">No expenses recorded this month.</div>';
- const ctx=chart.getContext('2d');ctx.clearRect(0,0,chart.width,chart.height);
- if(entries.length){const colors=['#1d7654','#7ba88e','#c49b54','#6d8eb0','#b77b78','#9b8bb8','#7d9894'];let start=-Math.PI/2;entries.forEach(([c,v],i)=>{const end=start+v/(tot||1)*Math.PI*2;ctx.beginPath();ctx.moveTo(300,120);ctx.arc(300,120,90,start,end);ctx.closePath();ctx.fillStyle=colors[i%colors.length];ctx.fill();start=end});ctx.fillStyle='#17251f';ctx.textAlign='center';ctx.font='bold 20px sans-serif';ctx.fillText(money(tot).replace('RM ',''),300,125);ctx.font='12px sans-serif';ctx.fillStyle='#718078';ctx.fillText('Expenses (RM)',300,145)}
- const months=[];for(let i=5;i>=0;i--){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);months.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}
- cashflow.innerHTML=months.map(mo=>{const a=state.tx.filter(t=>t.date?.startsWith(mo)),ii=sum(a.filter(t=>t.type==='Income'),t=>Number(t.amount)||0),ee=sum(a.filter(t=>t.type==='Expense'),t=>Number(t.amount)||0);return `<div class="tx row"><span>${monthLabel(mo)}</span><span class="small"><b class="pos">${money(ii)}</b> income · <b class="neg">${money(ee)}</b> expense</span></div>`}).join('');
+ categoryReport.innerHTML=entries.length?entries.map(([c,v])=>`<div class="category-bar-row"><div class="row"><b>${esc(c)}</b><b>${money(v)}</b></div><div class="category-track"><i style="width:${tot?v/tot*100:0}%"></i></div><div class="small muted">${tot?(v/tot*100).toFixed(1):0}% of monthly spending</div></div>`).join(''):'<div class="empty">No expenses recorded for this month.</div>';
+ const inc=sum(selectedTx.filter(t=>t.type==='Income'),t=>Number(t.amount)||0);
+ const net=inc-tot;
+ cashflow.innerHTML=`<div class="tx row"><span>Income</span><b class="pos">${money(inc)}</b></div><div class="tx row"><span>Expenses</span><b class="neg">${money(tot)}</b></div><div class="tx row"><b>Net cash flow</b><b class="${net>=0?'pos':'neg'}">${net<0?'−':''}${money(Math.abs(net))}</b></div>`;
 }
-
 txDate.value=dateNow();render();
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script>
