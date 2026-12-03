@@ -135,8 +135,16 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
  <div class="panel"><h3 style="margin:0 0 6px">Export transactions</h3><p class="small muted">Download a CSV file that can be opened in Excel or Numbers.</p><button onclick="exportCSV()">Export CSV</button></div>
  <div class="panel"><h3 style="margin:0 0 6px">Your data</h3><div class="small muted" id="dataInfo">Stored locally in this browser on this device.</div><hr><button class="danger" onclick="clearAll()">Delete all app data</button></div>
  <div class="panel"><h3 style="margin:0 0 6px">Automatic cloud synchronisation</h3>
- <p class="small muted">Automatic iPhone–Mac synchronisation needs a shared cloud database and sign-in. The current build keeps data locally and supports backup/import. Cloud sync is not active yet; it needs a free Supabase project and secure configuration.</p>
- <span class="pill">Cloud sync: not connected</span>
+ <p class="small muted">Sign in with the same account on your iPhone and Mac to synchronise your finance records. Your browser keeps a local copy for offline use.</p>
+ <div id="cloudAuthArea">
+  <label for="cloudEmail">Email</label><input id="cloudEmail" type="email" autocomplete="username" placeholder="you@example.com">
+  <label for="cloudPassword">Password</label><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="Firebase account password">
+  <div class="actions"><button onclick="firebaseSignIn()">Sign in</button><button class="secondary" onclick="firebaseCreateAccount()">Create account</button></div>
+  <button class="secondary" style="margin-top:8px;width:100%" onclick="firebaseResetPassword()">Reset password</button>
+ </div>
+ <div id="cloudSignedInArea" hidden><div class="small" id="cloudUserEmail"></div><button class="secondary" style="margin-top:10px" onclick="firebaseSignOut()">Sign out</button></div>
+ <p id="cloudSyncStatus" class="pill" style="margin-top:12px">Cloud sync: not connected</p>
+ <p class="small muted">Keep exporting JSON backups periodically. Cloud sync is not a substitute for backups.</p>
  </div>
  <div class="notice">Important: this version does not connect to your bank or automatically sync between devices. Keep regular backups. Importing a backup replaces the data currently on that device.</div>
 </section>
@@ -265,7 +273,8 @@ function load(){
  }
 }
 function allCategories(type){return [...(categories[type]||[]),...((state.customCategories||{})[type]||[])];}
-function persist(){localStorage.setItem(KEY,JSON.stringify(state));render()}
+function persist(){localStorage.setItem(KEY,JSON.stringify(state));window.__financeLastLocalEdit=Date.now();render();if(window.firebaseSaveLocalState)window.firebaseSaveLocalState(state)}
+window.reloadFinanceState=function(){state=load();render()};
 function money(n){return 'RM '+Number(n||0).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function dateNow(){return new Date().toISOString().slice(0,10)}
 function monthNow(){return dateNow().slice(0,7)}
@@ -624,4 +633,93 @@ function renderReports(){
 txDate.value=dateNow();render();
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBhhNTv-gFxlTc1TlUO1c73eno9DvQC1ms",
+  authDomain: "my-personal-finance-5e40a.firebaseapp.com",
+  projectId: "my-personal-finance-5e40a",
+  storageBucket: "my-personal-finance-5e40a.firebasestorage.app",
+  messagingSenderId: "636458599396",
+  appId: "1:636458599396:web:f8ad8ad444b612e71bfdf1"
+};
+
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+const db=getFirestore(app);
+let currentUser=null, cloudRef=null, unsubscribe=null, saveTimer=null, applyingCloud=false, hasInitialised=false;
+const statusEl=()=>document.getElementById('cloudSyncStatus');
+function status(message){const el=statusEl();if(el)el.textContent=message;}
+function showAuth(signedIn){document.getElementById('cloudAuthArea').hidden=signedIn;document.getElementById('cloudSignedInArea').hidden=!signedIn;}
+function localState(){try{return JSON.parse(localStorage.getItem('myFinancesV1'))||null}catch(e){return null}}
+function validState(x){return x&&Array.isArray(x.tx)&&Array.isArray(x.fixedDeposits)&&Array.isArray(x.investments)}
+function refreshApp(){if(typeof window.render==='function')window.render();}
+async function initialiseUser(user){
+ currentUser=user;cloudRef=doc(db,'users',user.uid,'finance','main');
+ document.getElementById('cloudUserEmail').textContent='Signed in as '+(user.email||'');
+ showAuth(true);status('Cloud sync: checking cloud data…');
+ if(unsubscribe){unsubscribe();unsubscribe=null;}
+ const snap=await getDoc(cloudRef);
+ const local=localState();
+ if(!snap.exists()){
+   const initial=validState(local)?local:{tx:[],budgets:{},customCategories:{},savings:[],investments:[],fixedDeposits:[]};
+   await setDoc(cloudRef,{data:initial,updatedAt:serverTimestamp(),schemaVersion:1});
+   localStorage.setItem('myFinancesV1',JSON.stringify(initial));
+   status('Cloud sync: initial data uploaded ✓');
+ }else{
+   const cloud=snap.data().data;
+   if(!hasInitialised){
+     const useCloud=confirm('Cloud data already exists for this account.
+
+Choose OK to load the cloud copy onto this device. Choose Cancel to upload this device’s local copy and replace the cloud copy. Export a JSON backup first if unsure.');
+     if(useCloud&&validState(cloud)){
+       localStorage.setItem('myFinancesV1',JSON.stringify(cloud));
+       if(typeof window.reloadFinanceState==='function')window.reloadFinanceState();
+       else location.reload();
+       return;
+     }else{
+       const localData=validState(local)?local:{tx:[],budgets:{},customCategories:{},savings:[],investments:[],fixedDeposits:[]};
+       await setDoc(cloudRef,{data:localData,updatedAt:serverTimestamp(),schemaVersion:1});
+     }
+   }
+   status('Cloud sync: connected ✓');
+ }
+ hasInitialised=true;
+ unsubscribe=onSnapshot(cloudRef,(snapshot)=>{
+   if(!snapshot.exists()||snapshot.metadata.hasPendingWrites)return;
+   const remote=snapshot.data().data;
+   if(!validState(remote))return;
+   // Do not apply the first snapshot again; initial account selection above resolves migration.
+   if(!hasInitialised)return;
+   const local=localState();
+   const remoteUpdated=snapshot.data().updatedAt?.toMillis?.()||0;
+   if(window.__financeLastLocalEdit && Date.now()-window.__financeLastLocalEdit<5000)return;
+   applyingCloud=true;
+   localStorage.setItem('myFinancesV1',JSON.stringify(remote));
+   if(typeof window.reloadFinanceState==='function')window.reloadFinanceState();
+   applyingCloud=false;
+   status('Cloud sync: up to date ✓');
+ },(err)=>status('Cloud sync error: '+err.message));
+}
+window.firebaseSignIn=async()=>{try{status('Signing in…');await signInWithEmailAndPassword(auth,document.getElementById('cloudEmail').value.trim(),document.getElementById('cloudPassword').value)}catch(e){status('Sign-in failed: '+e.message);alert(e.message)}};
+window.firebaseCreateAccount=async()=>{try{const email=document.getElementById('cloudEmail').value.trim(),password=document.getElementById('cloudPassword').value;if(password.length<6){alert('Use a password with at least 6 characters.');return}status('Creating account…');await createUserWithEmailAndPassword(auth,email,password)}catch(e){status('Account creation failed: '+e.message);alert(e.message)}};
+window.firebaseResetPassword=async()=>{try{const email=document.getElementById('cloudEmail').value.trim();if(!email){alert('Enter your email address first.');return}await sendPasswordResetEmail(auth,email);alert('Password reset email sent.')}catch(e){alert(e.message)}};
+window.firebaseSignOut=async()=>{if(!confirm('Sign out of cloud synchronisation on this device? Your local data will remain.'))return;try{if(unsubscribe)unsubscribe();unsubscribe=null;await signOut(auth);currentUser=null;cloudRef=null;hasInitialised=false;status('Cloud sync: signed out; local data remains')}catch(e){status('Sign-out failed: '+e.message)}};
+window.firebaseSaveLocalState=(data)=>{
+ if(!currentUser||!cloudRef||applyingCloud)return;
+ status('Cloud sync: saving…');
+ clearTimeout(saveTimer);
+ const snapshot=JSON.parse(JSON.stringify(data));
+ saveTimer=setTimeout(async()=>{try{await setDoc(cloudRef,{data:snapshot,updatedAt:serverTimestamp(),schemaVersion:1});status('Cloud sync: synced ✓')}catch(e){status('Cloud sync error: '+e.message)}},900);
+};
+onAuthStateChanged(auth,async(user)=>{
+ if(!user){currentUser=null;cloudRef=null;hasInitialised=false;showAuth(false);status('Cloud sync: sign in to connect');return;}
+ try{await initialiseUser(user)}catch(e){status('Cloud sync error: '+e.message);console.error(e)}
+});
+</script>
+
 </body></html>
