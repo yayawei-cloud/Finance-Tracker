@@ -22,6 +22,19 @@ main{max-width:760px;margin:auto;padding:16px}.panel{background:var(--card);bord
 button,.button{border:0;border-radius:12px;padding:11px 14px;background:var(--green);color:white;font-weight:700;font-size:14px;cursor:pointer}
 button.secondary,.button.secondary{background:#edf2ee;color:var(--ink)}button.danger{background:#f9eaea;color:var(--red)}
 input,select{width:100%;border:1px solid var(--line);background:#fff;border-radius:11px;padding:12px;font:inherit;color:var(--ink);min-width:0}
+/* Keep native iPhone date controls within their grid cell. */
+.formgrid>div{min-width:0}
+input[type="date"]{
+  display:block;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  min-height:44px;
+  padding:10px 7px;
+  font-size:16px;
+  -webkit-appearance:none;
+  appearance:none;
+}
 label{display:block;font-size:12px;color:var(--muted);font-weight:650;margin:10px 0 6px}
 .formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.full{grid-column:1/-1}
 .nav{position:fixed;bottom:0;left:0;right:0;background:#ffffffed;backdrop-filter:blur(16px);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 4px calc(8px + env(safe-area-inset-bottom));z-index:10}
@@ -188,7 +201,38 @@ function openModal(id){document.getElementById(id).classList.add('open')}
 function closeModal(id){document.getElementById(id).classList.remove('open')}
 function updateCategories(){let type=document.getElementById('txType').value;document.getElementById('txCategory').innerHTML=allCategories(type).map(c=>`<option>${esc(c)}</option>`).join('')}
 function openTx(id,quickType){let t=state.tx.find(x=>x.id===id);document.getElementById('txTitle').textContent=t?'Edit transaction':'Add transaction';document.getElementById('txId').value=t?.id||'';document.getElementById('txType').value=t?.type||quickType||'Expense';updateCategories();document.getElementById('txDate').value=t?.date||dateNow();document.getElementById('txDesc').value=t?.desc||'';document.getElementById('txAmount').value=t?.amount??'';document.getElementById('txCategory').value=t?.category||allCategories(document.getElementById('txType').value)[0];document.getElementById('txAccount').value=t?.account||'';document.getElementById('txNotes').value=t?.notes||'';openModal('txModal')}
-function saveTx(){let type=txType.value,date=txDate.value,desc=txDesc.value.trim(),amount=Number(txAmount.value);if(!date||!desc||!(amount>0)){alert('Please enter a date, description and amount greater than zero.');return}let t={id:txId.value||crypto.randomUUID(),type,date,desc,amount,category:txCategory.value,account:txAccount.value.trim(),notes:txNotes.value.trim()};let i=state.tx.findIndex(x=>x.id===t.id);if(i>=0)state.tx[i]=t;else state.tx.push(t);closeModal('txModal');persist()}
+function saveTx(){
+  // Read the form fields directly. This avoids relying on browser-created
+  // named element globals, which can behave inconsistently in iOS Safari.
+  const typeEl=document.getElementById('txType');
+  const dateEl=document.getElementById('txDate');
+  const descEl=document.getElementById('txDesc');
+  const amountEl=document.getElementById('txAmount');
+  const date=String(dateEl.value||'').trim();
+  const desc=String(descEl.value||'').trim();
+  const rawAmount=String(amountEl.value||'').trim().replace(/,/g,'');
+  const amount=Number(rawAmount);
+  const type=typeEl.value;
+  if(!date||!desc||!Number.isFinite(amount)||amount<=0){
+    const missing=[];
+    if(!date)missing.push('date');
+    if(!desc)missing.push('description');
+    if(!Number.isFinite(amount)||amount<=0)missing.push('amount greater than zero');
+    alert('Please check: '+missing.join(', ')+'.');
+    return;
+  }
+  const t={
+    id:document.getElementById('txId').value||crypto.randomUUID(),
+    type,date,desc,amount,
+    category:document.getElementById('txCategory').value,
+    account:document.getElementById('txAccount').value.trim(),
+    notes:document.getElementById('txNotes').value.trim()
+  };
+  const i=state.tx.findIndex(x=>x.id===t.id);
+  if(i>=0)state.tx[i]=t;else state.tx.push(t);
+  closeModal('txModal');
+  persist();
+}
 function deleteTx(id){if(confirm('Delete this transaction?')){state.tx=state.tx.filter(t=>t.id!==id);persist()}}
 function openBudget(){budgetCategory.innerHTML=allCategories('Expense').map(c=>`<option>${esc(c)}</option>`).join('');budgetAmount.value=state.budgets[budgetCategory.value]||'';budgetCategory.onchange=()=>budgetAmount.value=state.budgets[budgetCategory.value]||'';openModal('budgetModal')}
 function saveBudget(){let c=budgetCategory.value,n=Number(budgetAmount.value);if(!(n>0)){alert('Enter a budget greater than zero.');return}state.budgets[c]=n;closeModal('budgetModal');persist()}
