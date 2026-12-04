@@ -92,7 +92,10 @@ html[data-theme="dark"] .notice{background:#3a3020;color:#f4d99b;border-color:#5
 html[data-theme="dark"] .tx-day{background:#242426;border-color:var(--line)}
 html[data-theme="dark"] .nav button.active{background:rgba(48,208,120,.16);color:#30d078}
 html[data-theme="dark"] input::placeholder{color:#8e8e93}
-
+.todo-card{border:1px solid var(--line);background:var(--card);border-radius:17px;padding:14px;margin:10px 0;box-shadow:var(--shadow)}
+.todo-card.done{opacity:.68}.todo-title{font-weight:700;overflow-wrap:anywhere}.todo-meta{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.5}.todo-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.todo-actions button{padding:8px 10px;font-size:12px}.todo-check{width:22px;height:22px;min-height:22px;accent-color:#007aff;flex:0 0 auto}
+html[data-theme="dark"] .todo-card{background:var(--card)}
+@media(max-width:420px){.nav button{min-width:0;flex:1;padding:7px 2px;font-size:9px;gap:3px}.nav .ico{font-size:18px}.nav{justify-content:stretch}}
 </style>
 </head>
 <body>
@@ -179,6 +182,25 @@ html[data-theme="dark"] input::placeholder{color:#8e8e93}
  <div class="panel"><div class="eyebrow">Spending by category</div><div id="categoryReport"></div></div>
  <div class="panel"><div class="eyebrow">Monthly cash flow</div><div id="cashflow"></div></div>
 </section>
+<section class="tab" id="todo">
+ <div class="sectionhead"><h2>To-Do List</h2><button onclick="openTodoTask()">＋ Add task</button></div>
+ <div class="panel">
+  <div class="metrics">
+   <div class="metric"><span class="small muted">Pending</span><strong id="todoPendingCount">0</strong></div>
+   <div class="metric"><span class="small muted">Overdue</span><strong class="neg" id="todoOverdueCount">0</strong></div>
+  </div>
+  <p class="small muted" style="margin:12px 0 0">Tasks are saved with your finance data. Set a due date and time, then add the task to Apple Calendar to receive a reminder even when this tracker is closed.</p>
+ </div>
+ <div class="panel">
+  <div class="row"><b>Pending tasks</b><span class="small muted">Upcoming and overdue</span></div>
+  <div id="todoPendingList"></div>
+ </div>
+ <div class="panel">
+  <div class="row"><b>Completed tasks</b><span class="small muted" id="todoCompletedCount">0</span></div>
+  <div id="todoCompletedList"></div>
+ </div>
+ <div class="notice">In-app reminders appear when you open this tracker. For iPhone notifications at the scheduled time, add each dated task to Apple Calendar and make sure Calendar notifications are enabled. Calendar events are separate copies; changes here do not automatically update an event already added to Calendar.</div>
+</section>
 <section class="tab" id="settings">
  <div class="sectionhead"><h2>Data & backup</h2></div>
  <div class="panel"><h3 style="margin:0 0 6px">Backup / restore</h3><p class="small muted">Export a full JSON backup and save it in iCloud Drive. Import that backup on your other device to copy the data there.</p><div class="actions"><button onclick="backupJSON()">Export backup</button><button class="secondary" onclick="document.getElementById('restoreFile').click()">Import backup</button></div><input id="restoreFile" type="file" accept=".json,application/json" hidden></div>
@@ -188,7 +210,7 @@ html[data-theme="dark"] input::placeholder{color:#8e8e93}
  <div id="csvImportArea"></div>
  </div>
  <div class="panel"><h3 style="margin:0 0 6px">Manage categories</h3>
- <p class="small muted">Add your own labels for income and expenses.</p>
+ <p class="small muted">Add your own labels and arrange the order in which categories appear in transaction forms. Use the arrows to move frequent categories towards the top.</p>
  <div class="formgrid"><div><label>Transaction type</label><select id="manageCategoryType"><option>Expense</option><option>Income</option></select></div><div><label>New category name</label><input id="newCategoryName" placeholder="e.g. Pet expenses"></div></div>
  <button style="margin-top:10px" onclick="addCategory()">Add category</button><div id="customCategoryList" style="margin-top:12px"></div>
  </div>
@@ -219,6 +241,7 @@ html[data-theme="dark"] input::placeholder{color:#8e8e93}
  <button data-tab="transactions" onclick="showTab('transactions')"><span class="ico">↕</span>Activity</button>
  <button data-tab="portfolio" onclick="showTab('portfolio')"><span class="ico">◈</span>Save / Invest</button>
  <button data-tab="reports" onclick="showTab('reports')"><span class="ico">▥</span>Reports</button>
+ <button data-tab="todo" onclick="showTab('todo')"><span class="ico">✓</span>To-Do</button>
  <button data-tab="settings" onclick="showTab('settings')"><span class="ico">⚙</span>Data</button>
 </nav>
 <div class="modal" id="txModal"><div class="sheet"><div class="row"><h2 id="txTitle">Add transaction</h2><button class="secondary" onclick="closeModal('txModal')">Close</button></div>
@@ -289,6 +312,19 @@ html[data-theme="dark"] input::placeholder{color:#8e8e93}
  <p class="small muted">Calculation: price per unit × lots × units per lot + fees. The default is 100 units per lot; change it when the market or product uses a different lot size. Enter all amounts in RM for now.</p>
  <div class="actions"><button onclick="saveInvestment()">Save investment</button><button class="secondary" onclick="closeModal('investmentModal')">Cancel</button></div>
 </div></div>
+<div class="modal" id="todoModal"><div class="sheet"><div class="row"><h2 id="todoModalTitle">Add task</h2><button class="secondary" onclick="closeModal('todoModal')">Close</button></div>
+ <input id="todoId" type="hidden">
+ <label for="todoTitleInput">Task</label><input id="todoTitleInput" maxlength="160" placeholder="e.g. Pay electricity bill">
+ <div class="formgrid">
+  <div><label for="todoDateInput">Due date (optional)</label><input id="todoDateInput" type="date"></div>
+  <div><label for="todoTimeInput">Due time (optional)</label><input id="todoTimeInput" type="time" value="09:00"></div>
+  <div><label for="todoPriorityInput">Priority</label><select id="todoPriorityInput"><option>Medium</option><option>High</option><option>Low</option></select></div>
+  <div><label for="todoReminderInput">Calendar reminder</label><select id="todoReminderInput"><option value="0">At due time</option><option value="5">5 minutes before</option><option value="15" selected>15 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="1440">1 day before</option></select></div>
+  <div class="full"><label for="todoNotesInput">Notes (optional)</label><input id="todoNotesInput" maxlength="500" placeholder="Additional details"></div>
+ </div>
+ <p class="small muted">A due date and time are needed to create an Apple Calendar reminder.</p>
+ <div class="actions"><button onclick="saveTodoTask()">Save task</button><button class="secondary" onclick="closeModal('todoModal')">Cancel</button></div>
+</div></div>
 <div class="modal" id="csvModal"><div class="sheet"><div class="row"><h2>Map CSV columns</h2><button class="secondary" onclick="closeModal('csvModal')">Close</button></div>
  <p class="small muted">Match the columns from your CSV file to the transaction fields. Date and Amount are required. Description is optional.</p>
  <div class="formgrid" id="csvMapFields"></div>
@@ -352,12 +388,12 @@ function load(){
   const previousBanks=(Array.isArray(saved.fixedDeposits)?saved.fixedDeposits:[]).map(x=>String(x.bank||'').trim()).filter(Boolean);
   const bankNames=[...(Array.isArray(saved.banks)?saved.banks:[]),...previousBanks,...DEFAULT_BANKS];
   const banks=[...new Map(bankNames.filter(Boolean).map(x=>[x.toLocaleLowerCase(),String(x).trim()])).values()].sort((a,b)=>a.localeCompare(b));
-  return {tx:Array.isArray(saved.tx)?saved.tx:[],budgets:saved.budgets||{},customCategories:saved.customCategories||{},savings:Array.isArray(saved.savings)?saved.savings:[],investments:Array.isArray(saved.investments)?saved.investments:[],fixedDeposits:Array.isArray(saved.fixedDeposits)?saved.fixedDeposits:[],banks};
+  return {tx:Array.isArray(saved.tx)?saved.tx:[],budgets:saved.budgets||{},customCategories:saved.customCategories||{},categoryOrder:saved.categoryOrder||{},savings:Array.isArray(saved.savings)?saved.savings:[],investments:Array.isArray(saved.investments)?saved.investments:[],fixedDeposits:Array.isArray(saved.fixedDeposits)?saved.fixedDeposits:[],todoTasks:Array.isArray(saved.todoTasks)?saved.todoTasks:[],banks};
  } catch(e) {
-  return {tx:[],budgets:{},customCategories:{},savings:[],investments:[],fixedDeposits:[],banks:[...DEFAULT_BANKS]};
+  return {tx:[],budgets:{},customCategories:{},savings:[],investments:[],fixedDeposits:[],todoTasks:[],banks:[...DEFAULT_BANKS]};
  }
 }
-function allCategories(type){return [...(categories[type]||[]),...((state.customCategories||{})[type]||[])];}
+function allCategories(type){const base=[...(categories[type]||[]),...((state.customCategories||{})[type]||[])];const saved=(state.categoryOrder||{})[type]||[];return [...base].sort((a,b)=>{const ai=saved.indexOf(a),bi=saved.indexOf(b);if(ai<0&&bi<0)return base.indexOf(a)-base.indexOf(b);if(ai<0)return 1;if(bi<0)return -1;return ai-bi;});}
 function persist(){localStorage.setItem(KEY,JSON.stringify(state));window.__financeLastLocalEdit=Date.now();render();if(window.firebaseSaveLocalState)window.firebaseSaveLocalState(state)}
 function rememberBank(name){const value=String(name||'').trim();if(!value)return false;state.banks=Array.isArray(state.banks)?state.banks:[];if(state.banks.some(x=>String(x).toLocaleLowerCase()===value.toLocaleLowerCase()))return false;state.banks.push(value);state.banks.sort((a,b)=>a.localeCompare(b));return true;}
 function refreshBankSuggestions(){if(!fdBankSuggestions)return;const banks=Array.isArray(state.banks)?state.banks:[];fdBankSuggestions.innerHTML=banks.map(x=>`<option value="${esc(x)}"></option>`).join('');}
@@ -502,11 +538,13 @@ let months=[];for(let i=5;i>=0;i--){let d=new Date();d.setDate(1);d.setMonth(d.g
 function backupJSON(){let blob=new Blob([JSON.stringify({app:'My Finances',version:1,exportedAt:new Date().toISOString(),data:state},null,2)],{type:'application/json'});download(blob,'my-finances-backup-'+dateNow()+'.json')}
 function exportCSV(){let rows=[['Date','Type','Description','Category','Amount (MYR)','Account','Notes'],...state.tx.map(t=>[t.date,t.type,t.desc,t.category,t.amount,t.account||'',t.notes||''])];let csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');download(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),'my-finances-transactions-'+dateNow()+'.csv')}
 function download(blob,name){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-restoreFile.addEventListener('change',async e=>{let f=e.target.files[0];if(!f)return;try{let j=JSON.parse(await f.text());if(!j.data||!Array.isArray(j.data.tx))throw Error();if(confirm('Importing will replace the data on this device. Continue?')){state={...j.data,savings:Array.isArray(j.data.savings)?j.data.savings:[],investments:Array.isArray(j.data.investments)?j.data.investments:[],fixedDeposits:Array.isArray(j.data.fixedDeposits)?j.data.fixedDeposits:[],budgets:j.data.budgets||{},customCategories:j.data.customCategories||{},banks:Array.isArray(j.data.banks)?j.data.banks:[...DEFAULT_BANKS]};state.fixedDeposits.forEach(x=>rememberBank(x.bank));normaliseNewData();persist();alert('Backup imported.')} }catch(err){alert('This file does not look like a valid My Finances backup.')}e.target.value=''});
-function clearAll(){if(confirm('Permanently delete all transactions and budgets on this device? Export a backup first if needed.')){state={tx:[],budgets:{},customCategories:{},savings:[],investments:[],fixedDeposits:[],banks:[...DEFAULT_BANKS]};persist()}}
+restoreFile.addEventListener('change',async e=>{let f=e.target.files[0];if(!f)return;try{let j=JSON.parse(await f.text());if(!j.data||!Array.isArray(j.data.tx))throw Error();if(confirm('Importing will replace the data on this device. Continue?')){state={...j.data,savings:Array.isArray(j.data.savings)?j.data.savings:[],investments:Array.isArray(j.data.investments)?j.data.investments:[],fixedDeposits:Array.isArray(j.data.fixedDeposits)?j.data.fixedDeposits:[],todoTasks:Array.isArray(j.data.todoTasks)?j.data.todoTasks:[],budgets:j.data.budgets||{},customCategories:j.data.customCategories||{},banks:Array.isArray(j.data.banks)?j.data.banks:[...DEFAULT_BANKS]};state.fixedDeposits.forEach(x=>rememberBank(x.bank));normaliseNewData();persist();alert('Backup imported.')} }catch(err){alert('This file does not look like a valid My Finances backup.')}e.target.value=''});
+function clearAll(){if(confirm('Permanently delete all transactions and budgets on this device? Export a backup first if needed.')){state={tx:[],budgets:{},customCategories:{},categoryOrder:{},savings:[],investments:[],fixedDeposits:[],todoTasks:[],banks:[...DEFAULT_BANKS]};persist()}}
 
 function addCategory(){let type=manageCategoryType.value,name=newCategoryName.value.trim();if(!name){alert('Enter a category name.');return}if(allCategories(type).some(c=>c.toLowerCase()===name.toLowerCase())){alert('That category already exists.');return}state.customCategories[type]=[...(state.customCategories[type]||[]),name];newCategoryName.value='';persist()}
-function renderCustomCategories(){let out=[];Object.entries(state.customCategories||{}).forEach(([type,arr])=>arr.forEach(name=>out.push(`<div class="tx row"><div><b>${esc(name)}</b><div class="small muted">${esc(type)}</div></div><div><button class="secondary" onclick="renameCategory('${esc(type)}','${esc(name)}')">Rename</button> <button class="danger" onclick="removeCategory('${esc(type)}','${esc(name)}')">Delete</button></div></div>`)));customCategoryList.innerHTML=out.join('')||'<div class="small muted">No custom categories yet.</div>'}
+function moveCategory(type,index,direction){const list=allCategories(type);const target=index+direction;if(target<0||target>=list.length)return;[list[index],list[target]]=[list[target],list[index]];state.categoryOrder=state.categoryOrder||{};state.categoryOrder[type]=list;persist()}
+function renderCustomCategories(){const type=manageCategoryType.value;const list=allCategories(type);customCategoryList.innerHTML=list.map((name,index)=>{const isCustom=(state.customCategories[type]||[]).includes(name);return `<div class="tx row" style="gap:8px"><div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1"><div style="display:flex;flex-direction:column;gap:3px"><button class="secondary" style="padding:4px 9px;min-width:34px" aria-label="Move ${esc(name)} up" onclick="moveCategory('${esc(type)}',${index},-1)" ${index===0?'disabled':''}>↑</button><button class="secondary" style="padding:4px 9px;min-width:34px" aria-label="Move ${esc(name)} down" onclick="moveCategory('${esc(type)}',${index},1)" ${index===list.length-1?'disabled':''}>↓</button></div><div style="min-width:0"><b>${esc(name)}</b><div class="small muted">${isCustom?'Custom category':'Built-in category'} · ${index+1} of ${list.length}</div></div></div><div style="white-space:nowrap">${isCustom?`<button class="secondary" onclick="renameCategory('${esc(type)}','${esc(name)}')">Rename</button> <button class="danger" onclick="removeCategory('${esc(type)}','${esc(name)}')">Delete</button>`:''}</div></div>`}).join('')||'<div class="small muted">No categories available.</div>'}
+manageCategoryType.addEventListener('change',renderCustomCategories);
 function renameCategory(type,oldName){let n=prompt('Rename category:',oldName);if(!n||!n.trim())return;n=n.trim();if(allCategories(type).some(c=>c.toLowerCase()===n.toLowerCase())){alert('A category with that name already exists.');return}state.customCategories[type]=(state.customCategories[type]||[]).map(c=>c===oldName?n:c);state.tx.forEach(t=>{if(t.type===type&&t.category===oldName)t.category=n});if(state.budgets[oldName]!==undefined){state.budgets[n]=state.budgets[oldName];delete state.budgets[oldName]}persist()}
 function removeCategory(type,name){if(!confirm('Remove this category? Existing transactions will keep the category label in their history.'))return;state.customCategories[type]=(state.customCategories[type]||[]).filter(c=>c!==name);persist()}
 let csvRows=[],csvHeaders=[];
@@ -540,6 +578,7 @@ function normaliseNewData(){
  if(!Array.isArray(state.savings))state.savings=[];
  if(!Array.isArray(state.investments))state.investments=[];
  if(!Array.isArray(state.fixedDeposits))state.fixedDeposits=[];
+ if(!Array.isArray(state.todoTasks))state.todoTasks=[];
  if(!state.customCategories)state.customCategories={};
  // Move legacy Savings / Investment transactions into their dedicated records once.
  const keep=[];
@@ -729,6 +768,63 @@ function renderPortfolio(){
  investmentList.innerHTML=state.investments.length?[...state.investments].sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<div class="tx"><div class="row"><div style="min-width:0"><b>${esc(x.ticker||'Investment')}</b><div class="small muted">${esc(x.date)} · ${esc(x.platform||'Other')}</div></div><b>${money(x.totalCost)}</b></div><div class="small muted" style="margin-top:5px">${Number(x.lots||0)} lot(s) × ${Number(x.unitsPerLot||100)} units · ${money(x.price||0)} / unit · Fees ${money(x.fees||0)}${x.notes?' · '+esc(x.notes):''}</div><div class="small" style="margin-top:5px"><a href="#" onclick="openInvestment('${x.id}');return false">Edit</a> · <a href="#" onclick="deleteInvestment('${x.id}');return false">Delete</a></div></div>`).join(''):'<div class="empty">No investment entries yet. Add your first purchase.</div>';
 }
 
+function openTodoTask(id){
+ const item=id?state.todoTasks.find(x=>x.id===id):null;
+ document.getElementById('todoModalTitle').textContent=item?'Edit task':'Add task';
+ document.getElementById('todoId').value=item?.id||'';
+ document.getElementById('todoTitleInput').value=item?.title||'';
+ document.getElementById('todoDateInput').value=item?.dueDate||'';
+ document.getElementById('todoTimeInput').value=item?.dueTime||'09:00';
+ document.getElementById('todoPriorityInput').value=item?.priority||'Medium';
+ document.getElementById('todoReminderInput').value=String(item?.reminderMinutes??15);
+ document.getElementById('todoNotesInput').value=item?.notes||'';
+ openModal('todoModal');
+}
+function saveTodoTask(){
+ const id=document.getElementById('todoId').value;
+ const title=document.getElementById('todoTitleInput').value.trim();
+ const dueDate=document.getElementById('todoDateInput').value;
+ const dueTime=document.getElementById('todoTimeInput').value;
+ if(!title){alert('Please enter a task description.');return;}
+ if(Boolean(dueDate)!==Boolean(dueTime)){alert('Please enter both a due date and due time, or leave both blank.');return;}
+ const existing=state.todoTasks.find(x=>x.id===id);
+ const item={id:id||crypto.randomUUID(),title,dueDate,dueTime,priority:document.getElementById('todoPriorityInput').value,reminderMinutes:Number(document.getElementById('todoReminderInput').value)||0,notes:document.getElementById('todoNotesInput').value.trim(),completed:existing?.completed||false,createdAt:existing?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
+ if(existing)state.todoTasks=state.todoTasks.map(x=>x.id===id?item:x);else state.todoTasks.push(item);
+ closeModal('todoModal');persist();
+}
+function toggleTodoTask(id){const t=state.todoTasks.find(x=>x.id===id);if(!t)return;t.completed=!t.completed;t.completedAt=t.completed?new Date().toISOString():'';persist();}
+function deleteTodoTask(id){if(!confirm('Delete this task?'))return;state.todoTasks=state.todoTasks.filter(x=>x.id!==id);persist();}
+function todoDueDateTime(t){if(!t.dueDate||!t.dueTime)return null;const d=new Date(t.dueDate+'T'+t.dueTime+':00');return Number.isNaN(d.getTime())?null:d;}
+function todoIsOverdue(t){const d=todoDueDateTime(t);return !t.completed&&d&&d.getTime()<Date.now();}
+function todoDateLabel(t){const d=todoDueDateTime(t);if(!d)return 'No reminder scheduled';return d.toLocaleString('en-MY',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});}
+function renderTodoList(){
+ const tasks=Array.isArray(state.todoTasks)?state.todoTasks:[];
+ const pending=tasks.filter(t=>!t.completed).sort((a,b)=>{const da=todoDueDateTime(a),db=todoDueDateTime(b);if(da&&db)return da-db;if(da)return -1;if(db)return 1;return (b.createdAt||'').localeCompare(a.createdAt||'');});
+ const completed=tasks.filter(t=>t.completed).sort((a,b)=>(b.completedAt||'').localeCompare(a.completedAt||''));
+ const overdue=pending.filter(todoIsOverdue).length;
+ document.getElementById('todoPendingCount').textContent=String(pending.length);
+ document.getElementById('todoOverdueCount').textContent=String(overdue);
+ document.getElementById('todoCompletedCount').textContent=String(completed.length);
+ const card=t=>`<div class="todo-card ${t.completed?'done':''}"><div class="row" style="align-items:flex-start"><input class="todo-check" type="checkbox" ${t.completed?'checked':''} aria-label="Mark ${esc(t.title)} complete" onchange="toggleTodoTask('${t.id}')"><div style="flex:1;min-width:0"><div class="todo-title">${esc(t.title)}</div><div class="todo-meta">${t.dueDate?`Due ${esc(todoDateLabel(t))}`:'No due date'} · Priority: ${esc(t.priority||'Medium')} ${todoIsOverdue(t)?' · <b class="neg">Overdue</b>':''}</div>${t.notes?`<div class="todo-meta">${esc(t.notes)}</div>`:''}</div></div><div class="todo-actions"><button class="secondary" onclick="openTodoTask('${t.id}')">Edit</button>${t.dueDate&&t.dueTime?`<button class="secondary" onclick="addTodoToCalendar('${t.id}')">＋ Apple Calendar</button>`:''}<button class="danger" onclick="deleteTodoTask('${t.id}')">Delete</button></div></div>`;
+ document.getElementById('todoPendingList').innerHTML=pending.length?pending.map(card).join(''):'<div class="empty">No pending tasks. Add a task when something needs doing.</div>';
+ document.getElementById('todoCompletedList').innerHTML=completed.length?completed.map(card).join(''):'<div class="small muted" style="padding:14px 0">Completed tasks will appear here.</div>';
+}
+function icsEscape(value){return String(value||'').replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');}
+function icsLocalStamp(date,time){return String(date).replace(/-/g,'')+'T'+String(time).replace(':','')+'00';}
+function addTodoToCalendar(id){
+ const t=state.todoTasks.find(x=>x.id===id);if(!t||!t.dueDate||!t.dueTime){alert('Set both a due date and time first.');return;}
+ const start=todoDueDateTime(t);if(!start){alert('Please check the due date and time.');return;}
+ const end=new Date(start.getTime()+15*60000);
+ const pad=n=>String(n).padStart(2,'0');
+ const stamp=d=>d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'T'+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds());
+ const now=new Date(),utc=now.getUTCFullYear()+pad(now.getUTCMonth()+1)+pad(now.getUTCDate())+'T'+pad(now.getUTCHours())+pad(now.getUTCMinutes())+pad(now.getUTCSeconds())+'Z';
+ const lead=Math.max(0,Number(t.reminderMinutes)||0);
+ const trigger=lead===0?'PT0S':'-PT'+(lead===1440?'24H':lead===60?'1H':lead+'M');
+ const uid=(t.id||crypto.randomUUID())+'@my-finances-tracker';
+ const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//My Finances//To Do Reminder//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH','BEGIN:VTIMEZONE','TZID:Asia/Kuala_Lumpur','BEGIN:STANDARD','DTSTART:19700101T000000','TZOFFSETFROM:+0800','TZOFFSETTO:+0800','TZNAME:MYT','END:STANDARD','END:VTIMEZONE','BEGIN:VEVENT','UID:'+uid,'DTSTAMP:'+utc,'DTSTART;TZID=Asia/Kuala_Lumpur:'+stamp(start),'DTEND;TZID=Asia/Kuala_Lumpur:'+stamp(end),'SUMMARY:'+icsEscape(t.title),'DESCRIPTION:'+icsEscape(t.notes||'Task from My Finances'),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEscape('Reminder: '+t.title),'TRIGGER:'+trigger,'END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+ download(new Blob([ics],{type:'text/calendar;charset=utf-8'}),'task-reminder-'+(t.dueDate||'date')+'.ics');
+}
+
 function render(){
  headMonth.textContent=monthLabel(monthNow());
  filterMonth.value=filterMonth.value||monthNow();
@@ -740,8 +836,8 @@ function render(){
  investmentTotal.textContent=money(sum(state.investments,x=>Number(x.totalCost)||0));
  netWorth.textContent=money(sum(state.savings,x=>Number(x.amount)||0)+sum(state.fixedDeposits,x=>Number(x.principal)||0)+maturedFixedDepositInterest()+sum(state.investments,x=>Number(x.totalCost)||0));
  recentList.innerHTML=txHTML([...m].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5));
- renderTransactions();renderReports();renderPortfolio();renderAccumulationChart();renderCustomCategories();renderBankList();
- dataInfo.textContent=`${state.tx.length} income / expense transactions · ${state.fixedDeposits.length} fixed deposits · ${state.investments.length} investment entries · Stored in this browser on this device.`;
+ renderTransactions();renderReports();renderPortfolio();renderAccumulationChart();renderCustomCategories();renderBankList();renderTodoList();
+ dataInfo.textContent=`${state.tx.length} income / expense transactions · ${state.fixedDeposits.length} fixed deposits · ${state.investments.length} investment entries · ${state.todoTasks.length} to-do tasks · Stored in this browser on this device.`;
 }
 function txHTML(arr){
  if(!arr.length)return '<div class="empty">No transactions yet.</div>';
@@ -833,7 +929,7 @@ async function initialiseUser(user){
  const snap=await getDoc(cloudRef);
  const local=localState();
  if(!snap.exists()){
-   const initial=validState(local)?local:{tx:[],budgets:{},customCategories:{},savings:[],investments:[],fixedDeposits:[]};
+   const initial=validState(local)?local:{tx:[],budgets:{},customCategories:{},savings:[],investments:[],fixedDeposits:[],todoTasks:[]};
    await setDoc(cloudRef,{data:initial,updatedAt:serverTimestamp(),schemaVersion:1});
    localStorage.setItem('myFinancesV1',JSON.stringify(initial));
    status('Cloud sync: initial data uploaded ✓');
@@ -850,7 +946,7 @@ async function initialiseUser(user){
        else location.reload();
        return;
      }else{
-       const localData=validState(local)?local:{tx:[],budgets:{},customCategories:{},savings:[],investments:[],fixedDeposits:[]};
+       const localData=validState(local)?local:{tx:[],budgets:{},customCategories:{},savings:[],investments:[],fixedDeposits:[],todoTasks:[]};
        await setDoc(cloudRef,{data:localData,updatedAt:serverTimestamp(),schemaVersion:1});
        localStorage.setItem(decisionKey,'yes');
      }
