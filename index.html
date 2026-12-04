@@ -123,7 +123,7 @@ html[data-theme="dark"] .todo-card{background:var(--card)}
   <div class="metrics" style="margin-top:16px">
    <div class="metric"><span class="small muted">Income this month</span><strong class="pos" id="incomeTotal">RM 0.00</strong></div>
    <div class="metric"><span class="small muted">Expenses this month</span><strong class="neg" id="expenseTotal">RM 0.00</strong></div>
-   <div class="metric"><span class="small muted">Savings contributions</span><strong id="savingsTotal">RM 0.00</strong></div>
+   <div class="metric"><span class="small muted">Deposit contributions</span><strong id="savingsTotal">RM 0.00</strong></div>
    <div class="metric"><span class="small muted">Investment contributions</span><strong id="investmentTotal">RM 0.00</strong></div>
   </div>
  </div>
@@ -226,6 +226,7 @@ html[data-theme="dark"] .todo-card{background:var(--card)}
  <div id="fdImportPreview" style="margin-top:12px"></div>
  </div>
  <div class="panel"><h3 style="margin:0 0 6px">Export transactions</h3><p class="small muted">Download a CSV file that can be opened in Excel or Numbers.</p><button onclick="exportCSV()">Export CSV</button></div>
+ <div class="panel"><h3 style="margin:0 0 6px">Recurring transactions</h3><p class="small muted">Pause or remove schedules here. Existing generated transactions remain in your history.</p><div id="recurringManager"></div></div>
  <div class="panel"><h3 style="margin:0 0 6px">Your data</h3><div class="small muted" id="dataInfo">Stored locally in this browser on this device.</div><hr><button class="danger" onclick="clearAll()">Delete all app data</button></div>
  <div class="panel"><h3 style="margin:0 0 6px">Automatic cloud synchronisation</h3>
  <p class="small muted">Sign in with the same account on your iPhone and Mac to synchronise your finance records. Your browser keeps a local copy for offline use.</p>
@@ -259,6 +260,9 @@ html[data-theme="dark"] .todo-card{background:var(--card)}
  <div><label>Category</label><select id="txCategory"></select></div>
  <div class="full"><label>Account / payment method (optional)</label><input id="txAccount" placeholder="e.g. Maybank, cash, credit card"></div>
  <div class="full"><label>Notes (optional)</label><input id="txNotes" placeholder="Additional details"></div>
+ <div><label for="txRepeat">Repeat</label><select id="txRepeat"><option value="none">Does not repeat</option><option value="daily">Every day</option><option value="weekly">Every week</option><option value="monthly">Every month</option><option value="yearly">Every year</option></select></div>
+ <div><label for="txRepeatInterval">Interval</label><select id="txRepeatInterval"><option value="1">Every 1 period</option><option value="2">Every 2 periods</option><option value="3">Every 3 periods</option><option value="6">Every 6 periods</option><option value="12">Every 12 periods</option></select></div>
+ <div class="full"><label for="txRepeatUntil">Repeat until (optional)</label><input id="txRepeatUntil" type="date"><div class="small muted">Due entries are created when you open the tracker. No future entries are pre-created.</div></div>
  </div><div class="actions"><button onclick="saveTx()">Save entry</button><button class="secondary" onclick="closeModal('txModal')">Cancel</button></div>
  </div></div>
 <div class="modal" id="multiTxModal"><div class="sheet">
@@ -395,9 +399,9 @@ function load(){
   const previousBanks=(Array.isArray(saved.fixedDeposits)?saved.fixedDeposits:[]).map(x=>String(x.bank||'').trim()).filter(Boolean);
   const bankNames=[...(Array.isArray(saved.banks)?saved.banks:[]),...previousBanks,...DEFAULT_BANKS];
   const banks=[...new Map(bankNames.filter(Boolean).map(x=>[x.toLocaleLowerCase(),String(x).trim()])).values()].sort((a,b)=>a.localeCompare(b));
-  return {tx:Array.isArray(saved.tx)?saved.tx:[],budgets:saved.budgets||{},customCategories:saved.customCategories||{},categoryOrder:saved.categoryOrder||{},categoryRenames:saved.categoryRenames||{},hiddenCategories:saved.hiddenCategories||{},savings:Array.isArray(saved.savings)?saved.savings:[],investments:Array.isArray(saved.investments)?saved.investments:[],fixedDeposits:Array.isArray(saved.fixedDeposits)?saved.fixedDeposits:[],todoTasks:Array.isArray(saved.todoTasks)?saved.todoTasks:[],banks};
+  return {tx:Array.isArray(saved.tx)?saved.tx:[],budgets:saved.budgets||{},customCategories:saved.customCategories||{},categoryOrder:saved.categoryOrder||{},categoryRenames:saved.categoryRenames||{},hiddenCategories:saved.hiddenCategories||{},savings:Array.isArray(saved.savings)?saved.savings:[],investments:Array.isArray(saved.investments)?saved.investments:[],fixedDeposits:Array.isArray(saved.fixedDeposits)?saved.fixedDeposits:[],todoTasks:Array.isArray(saved.todoTasks)?saved.todoTasks:[],recurringTransactions:Array.isArray(saved.recurringTransactions)?saved.recurringTransactions:[],banks};
  } catch(e) {
-  return {tx:[],budgets:{},customCategories:{},categoryOrder:{},categoryRenames:{},hiddenCategories:{},savings:[],investments:[],fixedDeposits:[],todoTasks:[],banks:[...DEFAULT_BANKS]};
+  return {tx:[],budgets:{},customCategories:{},categoryOrder:{},categoryRenames:{},hiddenCategories:{},savings:[],investments:[],fixedDeposits:[],todoTasks:[],recurringTransactions:[],banks:[...DEFAULT_BANKS]};
  }
 }
 function allCategories(type){
@@ -423,7 +427,7 @@ function showTab(id){document.querySelectorAll('.tab').forEach(x=>x.classList.to
 function openModal(id){document.getElementById(id).classList.add('open')}
 function closeModal(id){document.getElementById(id).classList.remove('open')}
 function updateCategories(){let type=document.getElementById('txType').value;document.getElementById('txCategory').innerHTML=allCategories(type).map(c=>`<option>${esc(c)}</option>`).join('')}
-function openTx(id,quickType){let t=state.tx.find(x=>x.id===id);document.getElementById('txTitle').textContent=t?'Edit transaction':'Add transaction';document.getElementById('txId').value=t?.id||'';document.getElementById('txType').value=t?.type||quickType||'Expense';updateCategories();document.getElementById('txDate').value=t?.date||dateNow();document.getElementById('txDesc').value=t?.desc||'';document.getElementById('txAmount').value=t?.amount??'';document.getElementById('txCategory').value=t?.category||allCategories(document.getElementById('txType').value)[0];document.getElementById('txAccount').value=t?.account||'';document.getElementById('txNotes').value=t?.notes||'';openModal('txModal')}
+function openTx(id,quickType){let t=state.tx.find(x=>x.id===id);document.getElementById('txTitle').textContent=t?'Edit transaction':'Add transaction';document.getElementById('txId').value=t?.id||'';document.getElementById('txType').value=t?.type||quickType||'Expense';updateCategories();document.getElementById('txDate').value=t?.date||dateNow();document.getElementById('txDesc').value=t?.desc||'';document.getElementById('txAmount').value=t?.amount??'';document.getElementById('txCategory').value=t?.category||allCategories(document.getElementById('txType').value)[0];document.getElementById('txAccount').value=t?.account||'';document.getElementById('txNotes').value=t?.notes||'';document.getElementById('txRepeat').value='none';document.getElementById('txRepeatInterval').value='1';document.getElementById('txRepeatUntil').value='';['txRepeat','txRepeatInterval','txRepeatUntil'].forEach(k=>document.getElementById(k).disabled=!!t);openModal('txModal')}
 function saveTx(){
   // Read the form fields directly. This avoids relying on browser-created
   // named element globals, which can behave inconsistently in iOS Safari.
@@ -453,7 +457,15 @@ function saveTx(){
   };
   const i=state.tx.findIndex(x=>x.id===t.id);
   if(i>=0)state.tx[i]=t;else state.tx.push(t);
+  const frequency=document.getElementById('txRepeat').value;
+  if(i<0&&frequency!=='none'){
+    const until=document.getElementById('txRepeatUntil').value;
+    if(until&&until<date){state.tx=state.tx.filter(x=>x.id!==t.id);alert('Repeat-until date must be on or after the first transaction date.');return;}
+    state.recurringTransactions=Array.isArray(state.recurringTransactions)?state.recurringTransactions:[];
+    state.recurringTransactions.push({id:crypto.randomUUID(),type,date,desc,amount,category:t.category,account:t.account,notes:t.notes,frequency,interval:Number(document.getElementById('txRepeatInterval').value)||1,until,active:true});
+  }
   closeModal('txModal');
+  generateDueRecurringTransactions();
   persist();
 }
 let multiEntries=[];
@@ -533,13 +545,18 @@ function saveMultiTx(){
 function deleteTx(id){if(confirm('Delete this transaction?')){state.tx=state.tx.filter(t=>t.id!==id);persist()}}
 function openBudget(){budgetCategory.innerHTML=allCategories('Expense').map(c=>`<option>${esc(c)}</option>`).join('');budgetAmount.value=state.budgets[budgetCategory.value]||'';budgetCategory.onchange=()=>budgetAmount.value=state.budgets[budgetCategory.value]||'';openModal('budgetModal')}
 function saveBudget(){let c=budgetCategory.value,n=Number(budgetAmount.value);if(!(n>0)){alert('Enter a budget greater than zero.');return}state.budgets[c]=n;closeModal('budgetModal');persist()}
+function recurringDateAt(start,frequency,interval,step){const [y,m,d]=start.split('-').map(Number),date=new Date(y,m-1,d,12),n=interval*step;if(frequency==='daily')date.setDate(date.getDate()+n);else if(frequency==='weekly')date.setDate(date.getDate()+7*n);else{const add=frequency==='monthly'?n:12*n,target=m-1+add,yy=y+Math.floor(target/12),mm=((target%12)+12)%12,last=new Date(yy,mm+1,0).getDate();date.setFullYear(yy,mm,Math.min(d,last));}return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');}
+function generateDueRecurringTransactions(){state.recurringTransactions=Array.isArray(state.recurringTransactions)?state.recurringTransactions:[];let changed=false;const today=dateNow();state.recurringTransactions.forEach(rule=>{if(!rule.active)return;let step=1,next=recurringDateAt(rule.date,rule.frequency,Math.max(1,Number(rule.interval)||1),step),guard=0;while(next<=today&&(!rule.until||next<=rule.until)&&guard++<5000){if(!state.tx.some(t=>t.recurringId===rule.id&&t.date===next)){state.tx.push({id:crypto.randomUUID(),type:rule.type,date:next,desc:rule.desc,amount:Number(rule.amount)||0,category:rule.category,account:rule.account||'',notes:rule.notes||'',recurringId:rule.id});changed=true;}step++;next=recurringDateAt(rule.date,rule.frequency,Math.max(1,Number(rule.interval)||1),step);}if(rule.until&&next>rule.until){rule.active=false;changed=true;}});if(changed){localStorage.setItem(KEY,JSON.stringify(state));if(window.firebaseSaveLocalState)window.firebaseSaveLocalState(state);}}
+function renderRecurringManager(){const host=document.getElementById('recurringManager');if(!host)return;const rules=state.recurringTransactions||[];host.innerHTML=rules.length?rules.map(r=>`<div class="tx row"><div style="flex:1;min-width:0"><b>${esc(r.desc||r.category||r.type)} · ${money(r.amount)}</b><div class="small muted">${esc(r.type)} · ${r.frequency} · every ${Number(r.interval)||1} · ${esc(r.date)}${r.until?' to '+esc(r.until):''}</div><span class="pill">${r.active?'Active':'Paused / ended'}</span></div><div><button class="secondary" onclick="toggleRecurring('${r.id}')">${r.active?'Pause':'Resume'}</button> <button class="danger" onclick="removeRecurring('${r.id}')">Remove</button></div></div>`).join(''):'<div class="small muted">No recurring schedules.</div>';}
+function toggleRecurring(id){const r=(state.recurringTransactions||[]).find(x=>x.id===id);if(r){r.active=!r.active;persist();}}
+function removeRecurring(id){if(!confirm('Remove this recurring schedule? Existing transactions will remain.'))return;state.recurringTransactions=(state.recurringTransactions||[]).filter(x=>x.id!==id);persist();}
 function render(){headMonth.textContent=new Date().toLocaleDateString('en-MY',{month:'long',year:'numeric'});filterMonth.value=filterMonth.value||monthNow();let m=monthTx(),inc=sum(m.filter(t=>t.type==='Income'),t=>t.amount),exp=sum(m.filter(t=>t.type==='Expense'),t=>t.amount);
 incomeTotal.textContent=money(inc);expenseTotal.textContent=money(exp);
 let savings=sum(state.tx.filter(t=>t.type==='Savings'),t=>t.amount),invest=sum(state.tx.filter(t=>t.type==='Investment'),t=>t.amount),liab=sum(state.tx.filter(t=>t.type==='Liability'),t=>t.amount);
 savingsTotal.textContent=money(savings);investmentTotal.textContent=money(invest);netWorth.textContent=money(savings+invest);
 let budget=sum(Object.values(state.budgets),Number),spent=exp,pct=budget?Math.min(100,spent/budget*100):0;budgetSummary.textContent=money(spent)+' / '+money(budget);budgetBar.style.width=pct+'%';budgetCaption.textContent=budget?(money(Math.max(0,budget-spent))+' remaining · '+pct.toFixed(0)+'% used'):'Set category budgets to start tracking.';
 recentList.innerHTML=txHTML([...m].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5));
-renderTransactions();renderBudgets();renderReports();renderCustomCategories();dataInfo.textContent=`${state.tx.length} transactions · ${Object.keys(state.budgets).length} budget categories · Stored in this browser on this device.`}
+renderTransactions();renderBudgets();renderReports();renderCustomCategories();renderRecurringManager();dataInfo.textContent=`${state.tx.length} transactions · ${Object.keys(state.budgets).length} budget categories · Stored in this browser on this device.`}
 function txHTML(arr){if(!arr.length)return '<div class="empty">No transactions yet.</div>';return arr.map(t=>`<div class="tx row"><div style="min-width:0"><div class="txname">${esc(t.desc)}</div><div class="small muted">${esc(t.date)} · ${esc(t.category)}${t.account?' · '+esc(t.account):''}</div><span class="pill">${esc(t.type)}</span></div><div style="text-align:right;white-space:nowrap"><b class="${t.type==='Income'?'pos':t.type==='Expense'||t.type==='Liability'?'neg':''}">${t.type==='Income'?'+':t.type==='Expense'||t.type==='Liability'?'−':''}${money(t.amount)}</b><div class="small"><a href="#" onclick="openTx('${t.id}');return false">Edit</a> · <a href="#" onclick="deleteTx('${t.id}');return false">Delete</a></div></div></div>`).join('')}
 function renderTransactions(){let mo=filterMonth.value||monthNow(),ty=filterType.value||'all';let a=state.tx.filter(t=>t.date.startsWith(mo)&&(ty==='all'||t.type===ty)).sort((x,y)=>y.date.localeCompare(x.date));transactionList.innerHTML=txHTML(a)}
 function renderBudgets(){let rows=Object.entries(state.budgets);if(!rows.length){budgetList.innerHTML='<div class="empty">No category budgets set yet.</div>';return}budgetList.innerHTML=rows.map(([c,b])=>{let s=sum(monthTx().filter(t=>t.type==='Expense'&&t.category===c),t=>t.amount),p=Math.min(100,s/b*100);return `<div class="tx"><div class="row"><b>${esc(c)}</b><span class="small">${money(s)} / ${money(b)}</span></div><div class="bar"><i style="width:${p}%;background:${p>100?'#b94b4b':'#1d7654'}"></i></div><div class="row small muted"><span>${p.toFixed(0)}% used</span><a href="#" onclick="deleteBudget('${esc(c)}');return false">Remove</a></div></div>`}).join('')}
@@ -937,7 +954,7 @@ function renderTransactions(){
  transactionList.innerHTML=Object.entries(groups).map(([date,items])=>{
   const heading=date==='Undated'?'Undated':new Date(date+'T00:00:00').toLocaleDateString('en-MY',{day:'2-digit',month:'long'});
   return `<div class="tx-day"><div class="eyebrow" style="margin-bottom:8px">${esc(heading)}</div>`+
-   items.map(t=>`<div class="tx row"><div style="min-width:0;flex:1"><div class="txname">${esc(t.desc||'Description')} - ${esc(t.category||'Uncategorised')}</div><div class="small muted">${esc(t.type)}</div><div class="small"><a href="#" onclick="openTx('${t.id}');return false">Edit</a> · <a href="#" onclick="deleteTx('${t.id}');return false">Delete</a></div></div><div style="text-align:right;white-space:nowrap"><b class="${t.type==='Income'?'pos':'neg'}">${t.type==='Income'?'+':'−'}${money(t.amount)}</b></div></div>`).join('')+
+   items.map(t=>`<div class="tx row"><div style="min-width:0;flex:1"><div class="txname">${esc(t.desc||t.category||t.type||'Transaction')}</div><div class="small muted">${esc(t.category||'Uncategorised')}${t.account?' · '+esc(t.account):''}</div><div class="small muted">${esc(t.type)}</div><div class="small"><a href="#" onclick="openTx('${t.id}');return false">Edit</a> · <a href="#" onclick="deleteTx('${t.id}');return false">Delete</a></div></div><div style="text-align:right;white-space:nowrap"><b class="${t.type==='Income'?'pos':'neg'}">${t.type==='Income'?'+':'−'}${money(t.amount)}</b></div></div>`).join('')+
    '</div>';
  }).join('');
 }
@@ -977,7 +994,7 @@ function renderReports(){
  }).join('');
  cashflow.innerHTML=`<div class=\"cashflow-scroll\"><div class=\"cashflow-grid cashflow-grid-head\"><b>Month</b><b>Income</b><b>Expenses</b><b>Net cash flow</b></div>${rows||'<div class=\"empty\">No monthly data available.</div>'}</div>`;
 }
-txDate.value=dateNow();render();
+txDate.value=dateNow();generateDueRecurringTransactions();render();
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script>
 
@@ -1013,7 +1030,7 @@ async function initialiseUser(user){
  const snap=await getDoc(cloudRef);
  const local=localState();
  if(!snap.exists()){
-   const initial=validState(local)?local:{tx:[],budgets:{},customCategories:{},savings:[],investments:[],fixedDeposits:[],todoTasks:[]};
+   const initial=validState(local)?local:{tx:[],budgets:{},customCategories:{},savings:[],investments:[],fixedDeposits:[],todoTasks:[],recurringTransactions:[]};
    await setDoc(cloudRef,{data:initial,updatedAt:serverTimestamp(),schemaVersion:1});
    localStorage.setItem('myFinancesV1',JSON.stringify(initial));
    status('Cloud sync: initial data uploaded ✓');
@@ -1030,7 +1047,7 @@ async function initialiseUser(user){
        else location.reload();
        return;
      }else{
-       const localData=validState(local)?local:{tx:[],budgets:{},customCategories:{},savings:[],investments:[],fixedDeposits:[],todoTasks:[]};
+       const localData=validState(local)?local:{tx:[],budgets:{},customCategories:{},savings:[],investments:[],fixedDeposits:[],todoTasks:[],recurringTransactions:[]};
        await setDoc(cloudRef,{data:localData,updatedAt:serverTimestamp(),schemaVersion:1});
        localStorage.setItem(decisionKey,'yes');
      }
