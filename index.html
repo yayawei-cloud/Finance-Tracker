@@ -388,12 +388,20 @@ function load(){
   const previousBanks=(Array.isArray(saved.fixedDeposits)?saved.fixedDeposits:[]).map(x=>String(x.bank||'').trim()).filter(Boolean);
   const bankNames=[...(Array.isArray(saved.banks)?saved.banks:[]),...previousBanks,...DEFAULT_BANKS];
   const banks=[...new Map(bankNames.filter(Boolean).map(x=>[x.toLocaleLowerCase(),String(x).trim()])).values()].sort((a,b)=>a.localeCompare(b));
-  return {tx:Array.isArray(saved.tx)?saved.tx:[],budgets:saved.budgets||{},customCategories:saved.customCategories||{},categoryOrder:saved.categoryOrder||{},savings:Array.isArray(saved.savings)?saved.savings:[],investments:Array.isArray(saved.investments)?saved.investments:[],fixedDeposits:Array.isArray(saved.fixedDeposits)?saved.fixedDeposits:[],todoTasks:Array.isArray(saved.todoTasks)?saved.todoTasks:[],banks};
+  return {tx:Array.isArray(saved.tx)?saved.tx:[],budgets:saved.budgets||{},customCategories:saved.customCategories||{},categoryOrder:saved.categoryOrder||{},categoryRenames:saved.categoryRenames||{},hiddenCategories:saved.hiddenCategories||{},savings:Array.isArray(saved.savings)?saved.savings:[],investments:Array.isArray(saved.investments)?saved.investments:[],fixedDeposits:Array.isArray(saved.fixedDeposits)?saved.fixedDeposits:[],todoTasks:Array.isArray(saved.todoTasks)?saved.todoTasks:[],banks};
  } catch(e) {
-  return {tx:[],budgets:{},customCategories:{},savings:[],investments:[],fixedDeposits:[],todoTasks:[],banks:[...DEFAULT_BANKS]};
+  return {tx:[],budgets:{},customCategories:{},categoryOrder:{},categoryRenames:{},hiddenCategories:{},savings:[],investments:[],fixedDeposits:[],todoTasks:[],banks:[...DEFAULT_BANKS]};
  }
 }
-function allCategories(type){const base=[...(categories[type]||[]),...((state.customCategories||{})[type]||[])];const saved=(state.categoryOrder||{})[type]||[];return [...base].sort((a,b)=>{const ai=saved.indexOf(a),bi=saved.indexOf(b);if(ai<0&&bi<0)return base.indexOf(a)-base.indexOf(b);if(ai<0)return 1;if(bi<0)return -1;return ai-bi;});}
+function allCategories(type){
+ const renamed=(state.categoryRenames||{})[type]||{};
+ const hidden=(state.hiddenCategories||{})[type]||[];
+ const builtins=(categories[type]||[]).filter(c=>!hidden.includes(c)).map(c=>renamed[c]||c);
+ const custom=(state.customCategories||{})[type]||[];
+ const base=[...builtins,...custom];
+ const saved=(state.categoryOrder||{})[type]||[];
+ return [...base].sort((a,b)=>{const ai=saved.indexOf(a),bi=saved.indexOf(b);if(ai<0&&bi<0)return base.indexOf(a)-base.indexOf(b);if(ai<0)return 1;if(bi<0)return -1;return ai-bi;});
+}
 function persist(){localStorage.setItem(KEY,JSON.stringify(state));window.__financeLastLocalEdit=Date.now();render();if(window.firebaseSaveLocalState)window.firebaseSaveLocalState(state)}
 function rememberBank(name){const value=String(name||'').trim();if(!value)return false;state.banks=Array.isArray(state.banks)?state.banks:[];if(state.banks.some(x=>String(x).toLocaleLowerCase()===value.toLocaleLowerCase()))return false;state.banks.push(value);state.banks.sort((a,b)=>a.localeCompare(b));return true;}
 function refreshBankSuggestions(){if(!fdBankSuggestions)return;const banks=Array.isArray(state.banks)?state.banks:[];fdBankSuggestions.innerHTML=banks.map(x=>`<option value="${esc(x)}"></option>`).join('');}
@@ -538,15 +546,61 @@ let months=[];for(let i=5;i>=0;i--){let d=new Date();d.setDate(1);d.setMonth(d.g
 function backupJSON(){let blob=new Blob([JSON.stringify({app:'My Finances',version:1,exportedAt:new Date().toISOString(),data:state},null,2)],{type:'application/json'});download(blob,'my-finances-backup-'+dateNow()+'.json')}
 function exportCSV(){let rows=[['Date','Type','Description','Category','Amount (MYR)','Account','Notes'],...state.tx.map(t=>[t.date,t.type,t.desc,t.category,t.amount,t.account||'',t.notes||''])];let csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');download(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),'my-finances-transactions-'+dateNow()+'.csv')}
 function download(blob,name){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-restoreFile.addEventListener('change',async e=>{let f=e.target.files[0];if(!f)return;try{let j=JSON.parse(await f.text());if(!j.data||!Array.isArray(j.data.tx))throw Error();if(confirm('Importing will replace the data on this device. Continue?')){state={...j.data,savings:Array.isArray(j.data.savings)?j.data.savings:[],investments:Array.isArray(j.data.investments)?j.data.investments:[],fixedDeposits:Array.isArray(j.data.fixedDeposits)?j.data.fixedDeposits:[],todoTasks:Array.isArray(j.data.todoTasks)?j.data.todoTasks:[],budgets:j.data.budgets||{},customCategories:j.data.customCategories||{},banks:Array.isArray(j.data.banks)?j.data.banks:[...DEFAULT_BANKS]};state.fixedDeposits.forEach(x=>rememberBank(x.bank));normaliseNewData();persist();alert('Backup imported.')} }catch(err){alert('This file does not look like a valid My Finances backup.')}e.target.value=''});
-function clearAll(){if(confirm('Permanently delete all transactions and budgets on this device? Export a backup first if needed.')){state={tx:[],budgets:{},customCategories:{},categoryOrder:{},savings:[],investments:[],fixedDeposits:[],todoTasks:[],banks:[...DEFAULT_BANKS]};persist()}}
+restoreFile.addEventListener('change',async e=>{let f=e.target.files[0];if(!f)return;try{let j=JSON.parse(await f.text());if(!j.data||!Array.isArray(j.data.tx))throw Error();if(confirm('Importing will replace the data on this device. Continue?')){state={...j.data,savings:Array.isArray(j.data.savings)?j.data.savings:[],investments:Array.isArray(j.data.investments)?j.data.investments:[],fixedDeposits:Array.isArray(j.data.fixedDeposits)?j.data.fixedDeposits:[],todoTasks:Array.isArray(j.data.todoTasks)?j.data.todoTasks:[],budgets:j.data.budgets||{},customCategories:j.data.customCategories||{},categoryOrder:j.data.categoryOrder||{},categoryRenames:j.data.categoryRenames||{},hiddenCategories:j.data.hiddenCategories||{},banks:Array.isArray(j.data.banks)?j.data.banks:[...DEFAULT_BANKS]};state.fixedDeposits.forEach(x=>rememberBank(x.bank));normaliseNewData();persist();alert('Backup imported.')} }catch(err){alert('This file does not look like a valid My Finances backup.')}e.target.value=''});
+function clearAll(){if(confirm('Permanently delete all transactions and budgets on this device? Export a backup first if needed.')){state={tx:[],budgets:{},customCategories:{},categoryOrder:{},categoryRenames:{},hiddenCategories:{},savings:[],investments:[],fixedDeposits:[],todoTasks:[],banks:[...DEFAULT_BANKS]};persist()}}
 
 function addCategory(){let type=manageCategoryType.value,name=newCategoryName.value.trim();if(!name){alert('Enter a category name.');return}if(allCategories(type).some(c=>c.toLowerCase()===name.toLowerCase())){alert('That category already exists.');return}state.customCategories[type]=[...(state.customCategories[type]||[]),name];newCategoryName.value='';persist()}
 function moveCategory(type,index,direction){const list=allCategories(type);const target=index+direction;if(target<0||target>=list.length)return;[list[index],list[target]]=[list[target],list[index]];state.categoryOrder=state.categoryOrder||{};state.categoryOrder[type]=list;persist()}
-function renderCustomCategories(){const type=manageCategoryType.value;const list=allCategories(type);customCategoryList.innerHTML=list.map((name,index)=>{const isCustom=(state.customCategories[type]||[]).includes(name);return `<div class="tx row" style="gap:8px"><div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1"><div style="display:flex;flex-direction:column;gap:3px"><button class="secondary" style="padding:4px 9px;min-width:34px" aria-label="Move ${esc(name)} up" onclick="moveCategory('${esc(type)}',${index},-1)" ${index===0?'disabled':''}>↑</button><button class="secondary" style="padding:4px 9px;min-width:34px" aria-label="Move ${esc(name)} down" onclick="moveCategory('${esc(type)}',${index},1)" ${index===list.length-1?'disabled':''}>↓</button></div><div style="min-width:0"><b>${esc(name)}</b><div class="small muted">${isCustom?'Custom category':'Built-in category'} · ${index+1} of ${list.length}</div></div></div><div style="white-space:nowrap">${isCustom?`<button class="secondary" onclick="renameCategory('${esc(type)}','${esc(name)}')">Rename</button> <button class="danger" onclick="removeCategory('${esc(type)}','${esc(name)}')">Delete</button>`:''}</div></div>`}).join('')||'<div class="small muted">No categories available.</div>'}
+function renderCustomCategories(){
+ const type=manageCategoryType.value,list=allCategories(type),custom=(state.customCategories[type]||[]);
+ customCategoryList.innerHTML=list.map((name,index)=>`<div class="tx row" style="gap:8px">
+  <div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1">
+   <div style="display:flex;flex-direction:column;gap:3px">
+    <button class="secondary" style="padding:4px 9px;min-width:34px" aria-label="Move ${esc(name)} up" onclick="moveCategory('${esc(type)}',${index},-1)" ${index===0?'disabled':''}>↑</button>
+    <button class="secondary" style="padding:4px 9px;min-width:34px" aria-label="Move ${esc(name)} down" onclick="moveCategory('${esc(type)}',${index},1)" ${index===list.length-1?'disabled':''}>↓</button>
+   </div>
+   <div style="min-width:0"><b>${esc(name)}</b><div class="small muted">${custom.includes(name)?'Custom category':'Built-in category'} · ${index+1} of ${list.length}</div></div>
+  </div>
+  <div style="white-space:nowrap"><button class="secondary" onclick="renameCategory('${esc(type)}','${esc(name)}')">Rename</button> <button class="danger" onclick="removeCategory('${esc(type)}','${esc(name)}')">Delete</button></div>
+ </div>`).join('')||'<div class="small muted">No categories available.</div>';
+}
 manageCategoryType.addEventListener('change',renderCustomCategories);
-function renameCategory(type,oldName){let n=prompt('Rename category:',oldName);if(!n||!n.trim())return;n=n.trim();if(allCategories(type).some(c=>c.toLowerCase()===n.toLowerCase())){alert('A category with that name already exists.');return}state.customCategories[type]=(state.customCategories[type]||[]).map(c=>c===oldName?n:c);state.tx.forEach(t=>{if(t.type===type&&t.category===oldName)t.category=n});if(state.budgets[oldName]!==undefined){state.budgets[n]=state.budgets[oldName];delete state.budgets[oldName]}persist()}
-function removeCategory(type,name){if(!confirm('Remove this category? Existing transactions will keep the category label in their history.'))return;state.customCategories[type]=(state.customCategories[type]||[]).filter(c=>c!==name);persist()}
+function renameCategory(type,oldName){
+ let value=prompt('Rename category:',oldName);if(value===null)return;value=value.trim();
+ if(!value){alert('Category name cannot be empty.');return}
+ if(allCategories(type).some(c=>c.toLowerCase()===value.toLowerCase())){alert('A category with that name already exists.');return}
+ const custom=state.customCategories[type]||[];
+ if(custom.includes(oldName)){
+  state.customCategories[type]=custom.map(c=>c===oldName?value:c);
+ }else{
+  const renames=state.categoryRenames[type]||(state.categoryRenames[type]={});
+  const canonical=(categories[type]||[]).find(c=>(renames[c]||c)===oldName);
+  if(!canonical){alert('Could not identify this category.');return}
+  renames[canonical]=value;
+ }
+ state.tx.forEach(t=>{if(t.type===type&&t.category===oldName)t.category=value});
+ if(type==='Expense'&&state.budgets[oldName]!==undefined){state.budgets[value]=state.budgets[oldName];delete state.budgets[oldName]}
+ state.categoryOrder[type]=(state.categoryOrder[type]||[]).map(c=>c===oldName?value:c);
+ persist();
+}
+function removeCategory(type,name){
+ const custom=state.customCategories[type]||[];
+ const isCustom=custom.includes(name);
+ const fallback=type==='Income'?'Other Income':'Other';
+ if(!confirm(`Delete "${name}"? Existing transactions in this category will be reassigned to "${fallback}". Transactions themselves will not be deleted.`))return;
+ if(isCustom){state.customCategories[type]=custom.filter(c=>c!==name)}
+ else{
+  const renames=state.categoryRenames[type]||(state.categoryRenames[type]={});
+  const canonical=(categories[type]||[]).find(c=>(renames[c]||c)===name);
+  if(!canonical){alert('Could not identify this category.');return}
+  state.hiddenCategories[type]=[...new Set([...(state.hiddenCategories[type]||[]),canonical])];
+  delete renames[canonical];
+ }
+ state.tx.forEach(t=>{if(t.type===type&&t.category===name)t.category=fallback});
+ if(type==='Expense')delete state.budgets[name];
+ state.categoryOrder[type]=(state.categoryOrder[type]||[]).filter(c=>c!==name);
+ persist();
+}
 let csvRows=[],csvHeaders=[];
 function parseCSV(text){let rows=[],row=[],field='',quoted=false;for(let i=0;i<text.length;i++){let c=text[i],n=text[i+1];if(quoted){if(c==='"'&&n==='"'){field+='"';i++}else if(c==='"')quoted=false;else field+=c}else{if(c==='"')quoted=true;else if(c===','){row.push(field);field=''}else if(c==='\n'){row.push(field.replace(/\r$/,''));if(row.some(v=>v!==''))rows.push(row);row=[];field=''}else field+=c}}row.push(field.replace(/\r$/,''));if(row.some(v=>v!==''))rows.push(row);return rows}
 csvFile.addEventListener('change',async e=>{let f=e.target.files[0];if(!f)return;try{let rows=parseCSV(await f.text());if(rows.length<2)throw Error('No data rows');csvHeaders=rows[0].map((h,i)=>h.trim()||('Column '+(i+1)));csvRows=rows.slice(1);let guesses={date:/date|time/i,desc:/description|details|merchant|payee|name|memo/i,amount:/amount|value|sum|total/i,type:/type|transaction/i,category:/category|tag/i,account:/account|wallet|payment/i};let fields=[['date','Date (required)'],['desc','Description (optional)'],['amount','Amount (required)'],['type','Type (optional)'],['category','Category (optional)'],['account','Account (optional)']];csvMapFields.innerHTML=fields.map(([k,label])=>{let guess=csvHeaders.findIndex(h=>guesses[k].test(h));return `<div class="${['date','desc','amount'].includes(k)?'full':''}"><label>${label}</label><select id="map_${k}"><option value="-1">— Not mapped —</option>${csvHeaders.map((h,i)=>`<option value="${i}" ${i===guess?'selected':''}>${esc(h)}</option>`).join('')}</select></div>`}).join('');openModal('csvModal')}catch(err){alert('Could not read this CSV. Please check that it has a header row and transaction rows.')}e.target.value=''});
