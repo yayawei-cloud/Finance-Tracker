@@ -1,5 +1,5 @@
 
-const CACHE = 'my-finances-v5';
+const CACHE = 'my-finances-v5-multi-entry';
 
 const FILES = [
   './',
