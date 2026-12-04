@@ -1,43 +1,46 @@
-[README.md](https://github.com/user-attachments/files/35780295/README.md)
-# My Finances – MYR Budget Tracker (starter v1)
+# My Finance – Personal Finance Tracker
 
-A subscription-free, offline-first personal finance tracker. It stores data in the browser's local storage on each device.
+A mobile-friendly personal finance tracker for iPhone Safari and desktop browsers, hosted as a static site with GitHub Pages.
 
-## Included
-- Monthly income and expense tracking
-- Savings and investment entries
-- Category budgets
-- Spending breakdown chart and six-month cash-flow view
-- CSV export for Excel / Numbers
-- Full JSON backup and restore
-- Quick Add buttons for income and expenses
-- User-defined categories for all transaction types
-- CSV import with column mapping
+## Features
+- Income and expense tracking, including batches of up to five entries.
+- Customisable categories and budgets. The current expense category set is: Food & Dining, Groceries, Transport, Fuel, Car, Housing, Utilities, Shopping, Healthcare, Insurance, Entertainment, Travel, Education, Family, Personal Care and Other.
+- Daily, weekly, monthly and yearly recurring income/expense schedules, with configurable intervals and optional end dates. Due entries are generated when the app opens; the browser does not run background jobs.
+- Fixed-deposit records, maturity tracking and CSV/Excel import/export tools where enabled in the app.
+- Savings and investment records, reports, monthly cash flow and To-Do list.
+- JSON backup/restore and transaction CSV export.
+- Optional Firebase Authentication and Cloud Firestore sync across devices.
+- Light and dark appearance; installable PWA.
 
-## Important synchronisation limitation
-This version 2 starter still does **not** automatically synchronise between iPhone and Mac. Each device has its own browser storage. Use **Data → Export backup** on one device, save the JSON file in iCloud Drive, then use **Data → Import backup** on the other device. Import replaces that device's current data, so export a backup first. Avoid editing on both devices independently and importing an older backup over newer data.
+## Deploy with GitHub Pages
+1. Keep `index.html`, `manifest.webmanifest`, `sw.js`, and the existing icon assets in the repository root.
+2. Commit related changes together where practical.
+3. Wait for the GitHub Pages build and deployment workflow to finish successfully.
+4. When changing cached app files, increment the cache name in `sw.js` to prompt browsers to fetch the new version.
 
-## Install as an iPhone Home Screen app
-1. Publish the contents of this folder to a private or public HTTPS static host (for example, a GitHub Pages site). The app does not upload financial records to that host; the host serves the app files only.
-2. Open the HTTPS site in Safari on your iPhone.
-3. Tap Share → Add to Home Screen → Add.
-4. Launch it from the new Home Screen icon. Add a bookmark on your Mac using the same URL.
+## Install on iPhone
+1. Open the deployed HTTPS GitHub Pages address in Safari.
+2. Tap Share → Add to Home Screen.
+3. Confirm the app name and tap Add. If the icon/name does not refresh, remove the old Home Screen shortcut and add it again after deployment.
 
-GitHub Pages setup (free, but requires a GitHub account):
-1. Create a repository, e.g. `my-finance-tracker`.
-2. Upload `index.html`, `manifest.webmanifest`, and `sw.js` to the repository root.
-3. In repository Settings → Pages, choose deploy from branch, select `main` and `/ (root)`, then save.
-4. Wait for the published HTTPS URL, then follow the iPhone steps above.
+## Data storage and privacy
+- Without cloud sign-in, records are stored in the browser's local storage on that device.
+- With Firebase sign-in configured, the app syncs its saved data to the signed-in user's Firestore document. Firebase client configuration is not a password; protect data with Firebase Authentication and restrictive Firestore Security Rules.
+- GitHub Pages hosts the application files; it does not receive finance records just because the app is hosted there.
+- JSON backups are generated when you export them. Keep periodic backups in a private location such as iCloud Drive.
+- Do not store bank passwords, card PINs or other authentication secrets in transaction notes.
 
-## Automatic sync roadmap
+## Recurring transactions
+Create a new income or expense and choose a repeat frequency, interval and optional end date. The first transaction is saved immediately. On subsequent app openings, due occurrences are generated up to today and duplicates are avoided using the schedule ID and occurrence date. Future transactions are not pre-created. Schedules can be paused, resumed or removed under Data → Recurring transactions. Removing a schedule does not delete entries already generated. The app must be opened for due entries to be generated; recurring entries do not trigger push notifications.
 
-Automatic sync is not enabled in this package yet. It requires a cloud backend, authentication, database access policies, and conflict handling. A no-subscription option to evaluate is Supabase Free. Do not put service-role secrets in the browser app; only a publishable/anon key with correctly configured row-level security may be used client-side. The app currently labels cloud sync as not connected rather than implying it is active.
+## Backups
+Use Data → Backup / Restore → Export JSON to create a complete app backup. CSV is for spreadsheet viewing and analysis; JSON is the full restore format. Export a backup before significant changes.
 
-## First use
-- Add income, expenses, savings contributions and investment contributions.
-- Set budgets for expense categories.
-- Export CSV for spreadsheet analysis.
-- Export a JSON backup regularly and store it in iCloud Drive.
+## Main files
+- `index.html` – app interface and logic.
+- `manifest.webmanifest` – installable app metadata.
+- `sw.js` – service worker and cache configuration.
+- Icon assets – referenced by the web app manifest and/or iOS metadata.
 
-## Financial tracking note
-This is a manual record-keeping tool, not a bank aggregator or investment valuation service. The net-worth figure is calculated from recorded income, expenses, savings, investment and liability entries; it is not a live portfolio valuation. For accurate net worth, record current balances/valuations carefully. Transfers between your own accounts should not be treated as income or expenses; this starter does not yet include a dedicated transfer or account-balance ledger.
+## Disclaimer
+This is a personal record-keeping tool, not a bank service or accounting system. Verify balances, deposit maturity amounts and tax-related information against official records.
