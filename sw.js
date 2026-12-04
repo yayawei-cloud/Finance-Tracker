@@ -1,5 +1,5 @@
 
-const CACHE = 'my-finances-v7-todo';
+const CACHE = 'my-finances-v8-category-management';
 
 const FILES = [
   './',
