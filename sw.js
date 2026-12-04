@@ -1,5 +1,5 @@
 
-const CACHE = 'my-finances-v9-fixed-deposit-import-export';
+const CACHE = 'my-finances-v10-category-fix';
 
 const FILES = [
   './',
