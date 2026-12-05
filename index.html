@@ -76,6 +76,7 @@ button,.button{border-radius:14px;padding:12px 15px;background:#007aff;color:#ff
 button:active,.button:active{transform:scale(.98);opacity:.88}
 button.secondary,.button.secondary{background:var(--soft);color:var(--ink)}button.danger{background:rgba(255,59,48,.11);color:#d92d20}
 input,select{border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:13px;padding:13px;font-size:16px;min-height:46px}
+.search-icon{width:40px;height:40px;min-width:40px;padding:0;border-radius:50%;font-size:25px;line-height:1;display:grid;place-items:center}.search-panel{padding:13px}.search-panel[hidden]{display:none}
 label{font-size:12px;font-weight:650;letter-spacing:.01em}
 .nav{background:var(--nav-bg);border-top:1px solid var(--line);box-shadow:0 -4px 20px rgba(0,0,0,.035);padding:8px 4px calc(8px + env(safe-area-inset-bottom));backdrop-filter:saturate(180%) blur(24px);-webkit-backdrop-filter:saturate(180%) blur(24px)}
 .nav button{border-radius:13px;color:var(--muted);font-weight:600}.nav button.active{background:var(--green2);color:var(--green)}.nav .ico{font-size:20px}
@@ -154,7 +155,8 @@ html[data-theme="dark"] .todo-card{background:var(--card)}
  <div class="panel" id="recentList"><div class="empty">No transactions yet. Add your first entry.</div></div>
 </section>
 <section class="tab" id="transactions">
- <div class="sectionhead"><h2>Transactions</h2><div class="row" style="gap:6px"><button class="secondary" onclick="openMultiTx('Expense')">＋ Multiple</button><button onclick="openTx()">＋ Add entry</button></div></div>
+ <div class="sectionhead"><h2>Transactions</h2><div class="row" style="gap:6px"><button class="secondary search-icon" id="searchToggle" onclick="toggleTransactionSearch()" aria-label="Search transactions" title="Search">⌕</button><button class="secondary" onclick="openMultiTx('Expense')">＋ Multiple</button><button onclick="openTx()">＋ Add entry</button></div></div>
+ <div class="panel search-panel" id="transactionSearchPanel" hidden><input id="transactionSearch" type="search" placeholder="Search description, category, account…" autocomplete="off" aria-label="Search transactions"><button class="secondary" style="margin-top:8px" onclick="clearTransactionSearch()">Clear search</button></div>
  <div class="panel"><div class="formgrid"><div><label>Month</label><input type="month" id="filterMonth"></div><div><label>Type</label><select id="filterType"><option value="all">All types</option><option>Income</option><option>Expense</option></select></div></div></div>
  <div class="panel" id="transactionList"></div>
 </section>
@@ -257,7 +259,7 @@ html[data-theme="dark"] .todo-card{background:var(--card)}
  <div><label>Type</label><select id="txType" onchange="updateCategories()"><option>Expense</option><option>Income</option></select></div>
  <div><label>Date</label><input id="txDate" type="date"></div>
  <div class="full"><label>Description</label><input id="txDesc" placeholder="e.g. Groceries, salary, ETF purchase"></div>
- <div><label>Amount (RM)</label><input id="txAmount" type="number" min="0" step="0.01" placeholder="0.00"></div>
+ <div><label>Amount (RM)</label><input id="txAmount" type="number" min="0" step="0.01" placeholder="0.00" inputmode="decimal"></div>
  <div><label>Category</label><select id="txCategory"></select></div>
  <div class="full"><label>Account / payment method (optional)</label><input id="txAccount" placeholder="e.g. Maybank, cash, credit card"></div>
  <div class="full"><label>Notes (optional)</label><input id="txNotes" placeholder="Additional details"></div>
@@ -283,7 +285,7 @@ html[data-theme="dark"] .todo-card{background:var(--card)}
  <input id="savingId" type="hidden">
  <div class="formgrid">
   <div><label>Date</label><input id="savingDate" type="date"></div>
-  <div><label>Amount (RM)</label><input id="savingAmount" type="number" min="0" step="0.01" placeholder="0.00"></div>
+  <div><label>Amount (RM)</label><input id="savingAmount" type="number" min="0" step="0.01" placeholder="0.00" inputmode="decimal"></div>
   <div class="full"><label>Destination / account</label><input id="savingDestination" placeholder="e.g. Maybank savings, ASB, emergency fund"></div>
   <div class="full"><label>Notes (optional)</label><input id="savingNotes" placeholder="Additional details"></div>
  </div>
@@ -295,12 +297,12 @@ html[data-theme="dark"] .todo-card{background:var(--card)}
  <div class="formgrid">
   <div><label>Deposit date</label><input id="fdDate" type="date" onchange="updateFixedDepositPreview()"></div>
   <div><label>Bank</label><input id="fdBank" list="fdBankSuggestions" autocomplete="off" placeholder="Type or select a bank"><datalist id="fdBankSuggestions"></datalist></div>
-  <div><label>Deposit amount (RM)</label><input id="fdPrincipal" type="number" min="0" step="0.01" placeholder="0.00" oninput="updateFixedDepositPreview()"></div>
-  <div><label>Interest rate (% p.a.)</label><input id="fdRate" type="number" min="0" step="0.01" placeholder="e.g. 3.50" oninput="updateFixedDepositPreview()"></div>
-  <div><label>Deposit period (months)</label><input id="fdMonths" type="number" min="1" step="1" placeholder="e.g. 6" oninput="updateFixedDepositPreview()"></div>
+  <div><label>Deposit amount (RM)</label><input id="fdPrincipal" type="number" min="0" step="0.01" placeholder="0.00" oninput="updateFixedDepositPreview()" inputmode="decimal"></div>
+  <div><label>Interest rate (% p.a.)</label><input id="fdRate" type="number" min="0" step="0.01" placeholder="e.g. 3.50" oninput="updateFixedDepositPreview()" inputmode="decimal"></div>
+  <div><label>Deposit period (months)</label><input id="fdMonths" type="number" min="1" step="1" placeholder="e.g. 6" oninput="updateFixedDepositPreview()" inputmode="decimal"></div>
   <div><label>Maturity date</label><input id="fdMaturity" type="date" readonly></div>
-  <div><label>Expected interest (RM)</label><input id="fdInterest" type="number" readonly></div>
-  <div><label>Maturity amount (RM)</label><input id="fdMaturityAmount" type="number" readonly></div>
+  <div><label>Expected interest (RM)</label><input id="fdInterest" type="number" readonly inputmode="decimal"></div>
+  <div><label>Maturity amount (RM)</label><input id="fdMaturityAmount" type="number" readonly inputmode="decimal"></div>
   <div class="full"><label>Notes (optional)</label><input id="fdNotes" placeholder="Additional details"></div>
  </div>
  <p class="small muted">Estimated using simple interest: principal × annual rate × months ÷ 12. Status and days remaining are calculated automatically from the maturity date.</p>
@@ -313,11 +315,11 @@ html[data-theme="dark"] .todo-card{background:var(--card)}
   <div><label>Purchase date</label><input id="investmentDate" type="date"></div>
   <div><label>Platform</label><select id="investmentPlatform"><option>Moomoo</option><option>Trade</option><option>Other</option></select></div>
   <div class="full"><label>Stock / ETF name or ticker</label><input id="investmentTicker" placeholder="e.g. 1155, AAPL, VWRA"></div>
-  <div><label>Purchase price per unit (RM)</label><input id="investmentPrice" type="number" min="0" step="0.0001" placeholder="0.0000" oninput="updateInvestmentTotal()"></div>
-  <div><label>Number of lots</label><input id="investmentLots" type="number" min="0" step="0.01" placeholder="e.g. 2" oninput="updateInvestmentTotal()"></div>
-  <div><label>Units per lot</label><input id="investmentUnitsPerLot" type="number" min="0.0001" step="any" value="100" oninput="updateInvestmentTotal()"></div>
-  <div><label>Fees / charges (RM)</label><input id="investmentFees" type="number" min="0" step="0.01" value="0" oninput="updateInvestmentTotal()"></div>
-  <div class="full"><label>Total purchase cost (RM, including fees)</label><input id="investmentTotalCost" type="number" readonly></div>
+  <div><label>Purchase price per unit (RM)</label><input id="investmentPrice" type="number" min="0" step="0.0001" placeholder="0.0000" oninput="updateInvestmentTotal()" inputmode="decimal"></div>
+  <div><label>Number of lots</label><input id="investmentLots" type="number" min="0" step="0.01" placeholder="e.g. 2" oninput="updateInvestmentTotal()" inputmode="decimal"></div>
+  <div><label>Units per lot</label><input id="investmentUnitsPerLot" type="number" min="0.0001" step="any" value="100" oninput="updateInvestmentTotal()" inputmode="decimal"></div>
+  <div><label>Fees / charges (RM)</label><input id="investmentFees" type="number" min="0" step="0.01" value="0" oninput="updateInvestmentTotal()" inputmode="decimal"></div>
+  <div class="full"><label>Total purchase cost (RM, including fees)</label><input id="investmentTotalCost" type="number" readonly inputmode="decimal"></div>
   <div class="full"><label>Notes (optional)</label><input id="investmentNotes" placeholder="Additional details"></div>
  </div>
  <p class="small muted">Calculation: price per unit × lots × units per lot + fees. The default is 100 units per lot; change it when the market or product uses a different lot size. Enter all amounts in RM for now.</p>
@@ -356,6 +358,8 @@ const budgetCaption=document.getElementById('budgetCaption');
 const recentList=document.getElementById('recentList');
 const filterMonth=document.getElementById('filterMonth');
 const filterType=document.getElementById('filterType');
+const transactionSearch=document.getElementById('transactionSearch');
+const transactionSearchPanel=document.getElementById('transactionSearchPanel');
 const transactionList=document.getElementById('transactionList');
 const budgetList=document.getElementById('budgetList');
 const chart=document.getElementById('chart');
@@ -386,7 +390,7 @@ const csvMapFields=document.getElementById('csvMapFields');
 const KEY='myFinancesV1';
 const DEFAULT_BANKS=['Maybank','CIMB Bank','Public Bank','RHB Bank','Hong Leong Bank','AmBank','Bank Islam','BSN','OCBC Bank','UOB','HSBC','Standard Chartered','Affin Bank','Alliance Bank','Bank Rakyat'];
 const categories={
- Expense:['Food & Dining','Groceries','Transport','Fuel','Car','Housing','Utilities','Shopping','Healthcare','Insurance','Entertainment','Travel','Education','Family','Personal Care','Other'],
+ Expense:['Food & Dining','Groceries','Transport','Petrol','Car Maintenance','Housing Loan','Utility Bills','Online Shopping','Insurance','Entertainment/Movie','Travel','Family','Other'],
  Income:['Salary','Bonus','Freelance','Interest / Dividend','Other Income'],
  Savings:['Emergency Fund','Short-term Savings','Long-term Savings','Other Savings'],
  Investment:['Stocks / ETFs','Unit Trust','EPF','ASB / ASM','Fixed Deposit','Crypto','Other Investment'],
@@ -418,7 +422,7 @@ function renderBankList(){if(!bankListManager)return;const banks=Array.isArray(s
 function addBank(){const name=String(newBankName.value||'').trim();if(!name){alert('Enter a bank name first.');return}if(!rememberBank(name)){alert('This bank is already in your list.');return}newBankName.value='';persist();}
 function renameBank(index){const old=state.banks[index];if(!old)return;const next=prompt('Rename bank:',old);if(next===null)return;const value=next.trim();if(!value){alert('Bank name cannot be empty.');return}if(state.banks.some((x,i)=>i!==index&&x.toLocaleLowerCase()===value.toLocaleLowerCase())){alert('That bank is already in your list.');return}state.banks[index]=value;state.banks.sort((a,b)=>a.localeCompare(b));persist();}
 function removeBank(index){const name=state.banks[index];if(!name)return;if(!confirm('Remove '+name+' from the bank suggestions? Existing fixed deposit records will not be changed.'))return;state.banks.splice(index,1);persist();}
-window.reloadFinanceState=function(){state=load();render()};
+window.reloadFinanceState=function(){state=load();normaliseNewData();localStorage.setItem(KEY,JSON.stringify(state));render()};
 function money(n){return 'RM '+Number(n||0).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function dateNow(){return new Date().toISOString().slice(0,10)}
 function monthNow(){return dateNow().slice(0,7)}
@@ -656,7 +660,7 @@ function parseDateCell(v){let x=String(v||'').trim();if(/^\d{4}-\d{2}-\d{2}$/.te
 function confirmCSVImport(){let idx=k=>Number(document.getElementById('map_'+k).value);let di=idx('date'),si=idx('desc'),ai=idx('amount');if(di<0||ai<0){alert('Please map Date and Amount.');return}let ti=idx('type'),ci=idx('category'),aci=idx('account'),added=0,skipped=0;csvRows.forEach(r=>{let date=parseDateCell(r[di]),desc=String(r[si]||'').trim(),raw=String(r[ai]||'').replace(/[RM$,\s]/g,''),amount=Number(raw);if(!date||!Number.isFinite(amount)||amount===0){skipped++;return}let type='Expense';if(ti>=0){let v=String(r[ti]||'').toLowerCase();if(v.includes('income')||v.includes('credit')||v.includes('salary'))type='Income';}let cat=ci>=0&&String(r[ci]||'').trim()?String(r[ci]).trim():allCategories(type).slice(-1)[0];state.tx.push({id:crypto.randomUUID(),date,desc,amount:Math.abs(amount),type,category:cat,account:aci>=0?String(r[aci]||'').trim():'',notes:'Imported from CSV'});added++});closeModal('csvModal');persist();alert(`Imported ${added} transaction(s). Skipped ${skipped} row(s). Please review transaction types and categories, especially if your source CSV uses different labels.`);csvRows=[]}
 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-filterMonth.addEventListener('change',renderTransactions);filterType.addEventListener('change',renderTransactions);
+filterMonth.addEventListener('change',renderTransactions);filterType.addEventListener('change',renderTransactions);transactionSearch?.addEventListener('input',renderTransactions);
 
 // ---- Savings & investment tracker (added while retaining the existing local data key) ----
 const accumulationChart=document.getElementById('accumulationChart');
@@ -692,6 +696,13 @@ function normaliseNewData(){
   }else keep.push(t);
  });
  state.tx=keep;
+ // Keep existing transaction history intact while applying the new built-in category names.
+ const expenseCategoryMap={'Fuel':'Petrol','Car':'Car Maintenance','Housing':'Housing Loan','Utilities':'Utility Bills','Shopping':'Online Shopping','Entertainment':'Entertainment/Movie'};
+ state.tx.forEach(t=>{if(t.type==='Expense'&&expenseCategoryMap[t.category])t.category=expenseCategoryMap[t.category];});
+ const renamed=state.categoryRenames?.Expense||{};
+ Object.keys(renamed).forEach(k=>{if(expenseCategoryMap[k])delete renamed[k];});
+ state.categoryOrder=state.categoryOrder||{};
+ state.categoryOrder.Expense=categories.Expense.slice();
 }
 normaliseNewData();
 
@@ -945,9 +956,16 @@ function txHTML(arr){
  if(!arr.length)return '<div class="empty">No transactions yet.</div>';
  return arr.map(t=>`<div class="tx row"><div style="min-width:0"><div class="txname">${esc(t.desc||t.category||t.type)}</div><div class="small muted">${esc(t.date)} · ${esc(t.category||'Uncategorised')}${t.account?' · '+esc(t.account):''}</div><span class="pill">${esc(t.type)}</span></div><div style="text-align:right;white-space:nowrap"><b class="${t.type==='Income'?'pos':'neg'}">${t.type==='Income'?'+':'−'}${money(t.amount)}</b><div class="small"><a href="#" onclick="openTx('${t.id}');return false">Edit</a> · <a href="#" onclick="deleteTx('${t.id}');return false">Delete</a></div></div></div>`).join('');
 }
+function toggleTransactionSearch(){
+ const panel=document.getElementById('transactionSearchPanel');if(!panel)return;
+ panel.hidden=!panel.hidden;
+ if(!panel.hidden){setTimeout(()=>transactionSearch?.focus(),50);}
+ else if(transactionSearch?.value){transactionSearch.value='';renderTransactions();}
+}
+function clearTransactionSearch(){if(transactionSearch)transactionSearch.value='';renderTransactions();transactionSearch?.focus();}
 function renderTransactions(){
- const mo=filterMonth.value||monthNow(),ty=filterType.value||'all';
- const a=state.tx.filter(t=>t.date?.startsWith(mo)&&(ty==='all'||t.type===ty))
+ const mo=filterMonth.value||monthNow(),ty=filterType.value||'all',q=String(transactionSearch?.value||'').trim().toLocaleLowerCase();
+ const a=state.tx.filter(t=>(q||t.date?.startsWith(mo))&&(ty==='all'||t.type===ty)&&(!q||[t.desc,t.category,t.account,t.notes,t.type,t.date].some(v=>String(v||'').toLocaleLowerCase().includes(q))))
   .sort((x,y)=>y.date.localeCompare(x.date));
  if(!a.length){transactionList.innerHTML='<div class="empty">No transactions yet.</div>';return;}
  const groups={};
