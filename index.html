@@ -37,7 +37,9 @@ input[type="date"]{
   appearance:none;
 }
 label{display:block;font-size:12px;color:var(--muted);font-weight:650;margin:10px 0 6px}
-.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.full{grid-column:1/-1}
+.formgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.formgrid>div{min-width:0}.formgrid input,.formgrid select{width:100%;min-width:0;max-width:100%;box-sizing:border-box}.full{grid-column:1/-1}
+.transaction-filter-grid{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}
+@media(max-width:430px){.transaction-filter-grid{grid-template-columns:minmax(0,1fr)}.transaction-filter-grid>div+div{margin-top:2px}}
 .nav{position:fixed;bottom:0;left:0;right:0;background:#ffffffed;backdrop-filter:blur(16px);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 4px calc(8px + env(safe-area-inset-bottom));z-index:10}
 .nav button{background:transparent;color:var(--muted);padding:8px 10px;font-size:11px;display:flex;flex-direction:column;gap:4px;align-items:center;min-width:64px}.nav button.active{color:var(--green);background:var(--green2)}
 .nav .ico{font-size:19px}.tab{display:none}.tab.active{display:block}
@@ -157,7 +159,7 @@ html[data-theme="dark"] .todo-card{background:var(--card)}
 <section class="tab" id="transactions">
  <div class="sectionhead"><h2>Transactions</h2><div class="row" style="gap:6px"><button class="secondary search-icon" id="searchToggle" onclick="toggleTransactionSearch()" aria-label="Search transactions" title="Search">⌕</button><button class="secondary" onclick="openMultiTx('Expense')">＋ Multiple</button><button onclick="openTx()">＋ Add entry</button></div></div>
  <div class="panel search-panel" id="transactionSearchPanel" hidden><input id="transactionSearch" type="search" placeholder="Search description, category, account…" autocomplete="off" aria-label="Search transactions"><button class="secondary" style="margin-top:8px" onclick="clearTransactionSearch()">Clear search</button></div>
- <div class="panel"><div class="formgrid"><div><label>Month</label><input type="month" id="filterMonth"></div><div><label>Type</label><select id="filterType"><option value="all">All types</option><option>Income</option><option>Expense</option></select></div></div></div>
+ <div class="panel"><div class="formgrid transaction-filter-grid"><div><label>Month</label><select id="filterMonth" aria-label="Select transaction month"></select></div><div><label>Type</label><select id="filterType"><option value="all">All types</option><option>Income</option><option>Expense</option></select></div></div></div>
  <div class="panel" id="transactionList"></div>
 </section>
 <section class="tab" id="portfolio">
@@ -938,8 +940,18 @@ function addTodoToCalendar(id){
  download(new Blob([ics],{type:'text/calendar;charset=utf-8'}),'task-reminder-'+(t.dueDate||'date')+'.ics');
 }
 
+function populateTransactionMonthOptions(){
+ const selected=filterMonth.value||monthNow();
+ const keys=new Set((state.tx||[]).map(t=>String(t.date||'').slice(0,7)).filter(k=>/^\d{4}-\d{2}$/.test(k)));
+ const now=new Date();now.setDate(1);now.setHours(12,0,0,0);
+ for(let offset=-24;offset<=12;offset++){const d=new Date(now);d.setMonth(d.getMonth()+offset);keys.add(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'));}
+ const sorted=[...keys].sort().reverse();
+ filterMonth.innerHTML=sorted.map(key=>{const d=new Date(key+'-01T12:00:00');const label=d.toLocaleDateString('en-MY',{month:'long',year:'numeric'});return `<option value="${key}">${label}</option>`}).join('');
+ filterMonth.value=keys.has(selected)?selected:(sorted[0]||monthNow());
+}
 function render(){
  headMonth.textContent=monthLabel(monthNow());
+ populateTransactionMonthOptions();
  filterMonth.value=filterMonth.value||monthNow();
  const m=state.tx.filter(t=>t.date?.slice(0,7)===monthNow());
  const inc=sum(m.filter(t=>t.type==='Income'),t=>Number(t.amount)||0);
