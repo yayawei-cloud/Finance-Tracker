@@ -1,5 +1,5 @@
 
-const CACHE = 'my-finances-v12-recurring-update';
+const CACHE = 'my-finances-v14-search-categories';
 
 const FILES = [
   './',
