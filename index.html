@@ -37,9 +37,7 @@ input[type="date"]{
   appearance:none;
 }
 label{display:block;font-size:12px;color:var(--muted);font-weight:650;margin:10px 0 6px}
-.formgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.formgrid>div{min-width:0}.formgrid input,.formgrid select{width:100%;min-width:0;max-width:100%;box-sizing:border-box}.full{grid-column:1/-1}
-.transaction-filter-grid{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}
-@media(max-width:430px){.transaction-filter-grid{grid-template-columns:minmax(0,1fr)}.transaction-filter-grid>div+div{margin-top:2px}}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.full{grid-column:1/-1}
 .nav{position:fixed;bottom:0;left:0;right:0;background:#ffffffed;backdrop-filter:blur(16px);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 4px calc(8px + env(safe-area-inset-bottom));z-index:10}
 .nav button{background:transparent;color:var(--muted);padding:8px 10px;font-size:11px;display:flex;flex-direction:column;gap:4px;align-items:center;min-width:64px}.nav button.active{color:var(--green);background:var(--green2)}
 .nav .ico{font-size:19px}.tab{display:none}.tab.active{display:block}
@@ -127,7 +125,7 @@ html[data-theme="dark"] .todo-card{background:var(--card)}
   <div class="metrics" style="margin-top:16px">
    <div class="metric"><span class="small muted">Income this month</span><strong class="pos" id="incomeTotal">RM 0.00</strong></div>
    <div class="metric"><span class="small muted">Expenses this month</span><strong class="neg" id="expenseTotal">RM 0.00</strong></div>
-   <div class="metric"><span class="small muted">Deposit contributions</span><strong id="savingsTotal">RM 0.00</strong></div>
+   <div class="metric"><div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><span class="small muted">Deposit contributions</span><select id="depositContributionPeriod" aria-label="Deposit contributions period" style="width:auto;max-width:125px;padding:5px 8px;font-size:12px"><option value="all">All Time</option><option value="month">This Month</option><option value="year">This Year</option></select></div><strong id="savingsTotal">RM 0.00</strong></div>
    <div class="metric"><span class="small muted">Investment contributions</span><strong id="investmentTotal">RM 0.00</strong></div>
   </div>
  </div>
@@ -159,7 +157,7 @@ html[data-theme="dark"] .todo-card{background:var(--card)}
 <section class="tab" id="transactions">
  <div class="sectionhead"><h2>Transactions</h2><div class="row" style="gap:6px"><button class="secondary search-icon" id="searchToggle" onclick="toggleTransactionSearch()" aria-label="Search transactions" title="Search">⌕</button><button class="secondary" onclick="openMultiTx('Expense')">＋ Multiple</button><button onclick="openTx()">＋ Add entry</button></div></div>
  <div class="panel search-panel" id="transactionSearchPanel" hidden><input id="transactionSearch" type="search" placeholder="Search description, category, account…" autocomplete="off" aria-label="Search transactions"><button class="secondary" style="margin-top:8px" onclick="clearTransactionSearch()">Clear search</button></div>
- <div class="panel"><div class="formgrid transaction-filter-grid"><div><label>Month</label><select id="filterMonth" aria-label="Select transaction month"></select></div><div><label>Type</label><select id="filterType"><option value="all">All types</option><option>Income</option><option>Expense</option></select></div></div></div>
+ <div class="panel"><div class="formgrid"><div><label>Month</label><input type="month" id="filterMonth"></div><div><label>Type</label><select id="filterType"><option value="all">All types</option><option>Income</option><option>Expense</option></select></div></div></div>
  <div class="panel" id="transactionList"></div>
 </section>
 <section class="tab" id="portfolio">
@@ -392,7 +390,7 @@ const csvMapFields=document.getElementById('csvMapFields');
 const KEY='myFinancesV1';
 const DEFAULT_BANKS=['Maybank','CIMB Bank','Public Bank','RHB Bank','Hong Leong Bank','AmBank','Bank Islam','BSN','OCBC Bank','UOB','HSBC','Standard Chartered','Affin Bank','Alliance Bank','Bank Rakyat'];
 const categories={
- Expense:['Food & Dining','Parking','Petrol','Groceries','Grab','Car Maintenance','Housing Loan','Utility Bills','Online Shopping','Insurance','Entertainment/Movie','Travel','Family','Other'],
+ Expense:['Food & Dining','Groceries','Transport','Petrol','Car Maintenance','Housing Loan','Utility Bills','Online Shopping','Insurance','Entertainment/Movie','Travel','Family','Other'],
  Income:['Salary','Bonus','Freelance','Interest / Dividend','Other Income'],
  Savings:['Emergency Fund','Short-term Savings','Long-term Savings','Other Savings'],
  Investment:['Stocks / ETFs','Unit Trust','EPF','ASB / ASM','Fixed Deposit','Crypto','Other Investment'],
@@ -559,7 +557,12 @@ function toggleRecurring(id){const r=(state.recurringTransactions||[]).find(x=>x
 function removeRecurring(id){if(!confirm('Remove this recurring schedule? Existing transactions will remain.'))return;state.recurringTransactions=(state.recurringTransactions||[]).filter(x=>x.id!==id);persist();}
 function render(){headMonth.textContent=new Date().toLocaleDateString('en-MY',{month:'long',year:'numeric'});filterMonth.value=filterMonth.value||monthNow();let m=monthTx(),inc=sum(m.filter(t=>t.type==='Income'),t=>t.amount),exp=sum(m.filter(t=>t.type==='Expense'),t=>t.amount);
 incomeTotal.textContent=money(inc);expenseTotal.textContent=money(exp);
-let savings=sum(state.tx.filter(t=>t.type==='Savings'),t=>t.amount),invest=sum(state.tx.filter(t=>t.type==='Investment'),t=>t.amount),liab=sum(state.tx.filter(t=>t.type==='Liability'),t=>t.amount);
+const contributionPeriod=document.getElementById('depositContributionPeriod')?.value||'all';
+const contributionInPeriod=date=>{const d=String(date||'');if(!d)return false;if(contributionPeriod==='month')return d.slice(0,7)===monthNow();if(contributionPeriod==='year')return d.slice(0,4)===dateNow().slice(0,4);return true;};
+const savingsContributions=sum(state.savings.filter(x=>contributionInPeriod(x.date)),x=>Number(x.amount)||0);
+const maturedInterestContributions=sum(state.fixedDeposits.filter(x=>{const c=fdCalculated(x);return c.matured&&contributionInPeriod(c.maturity);}),x=>fdCalculated(x).interest);
+const savings=savingsContributions+maturedInterestContributions;
+let invest=sum(state.tx.filter(t=>t.type==='Investment'),t=>t.amount),liab=sum(state.tx.filter(t=>t.type==='Liability'),t=>t.amount);
 savingsTotal.textContent=money(savings);investmentTotal.textContent=money(invest);netWorth.textContent=money(savings+invest);
 let budget=sum(Object.values(state.budgets),Number),spent=exp,pct=budget?Math.min(100,spent/budget*100):0;budgetSummary.textContent=money(spent)+' / '+money(budget);budgetBar.style.width=pct+'%';budgetCaption.textContent=budget?(money(Math.max(0,budget-spent))+' remaining · '+pct.toFixed(0)+'% used'):'Set category budgets to start tracking.';
 recentList.innerHTML=txHTML([...m].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5));
@@ -662,7 +665,7 @@ function parseDateCell(v){let x=String(v||'').trim();if(/^\d{4}-\d{2}-\d{2}$/.te
 function confirmCSVImport(){let idx=k=>Number(document.getElementById('map_'+k).value);let di=idx('date'),si=idx('desc'),ai=idx('amount');if(di<0||ai<0){alert('Please map Date and Amount.');return}let ti=idx('type'),ci=idx('category'),aci=idx('account'),added=0,skipped=0;csvRows.forEach(r=>{let date=parseDateCell(r[di]),desc=String(r[si]||'').trim(),raw=String(r[ai]||'').replace(/[RM$,\s]/g,''),amount=Number(raw);if(!date||!Number.isFinite(amount)||amount===0){skipped++;return}let type='Expense';if(ti>=0){let v=String(r[ti]||'').toLowerCase();if(v.includes('income')||v.includes('credit')||v.includes('salary'))type='Income';}let cat=ci>=0&&String(r[ci]||'').trim()?String(r[ci]).trim():allCategories(type).slice(-1)[0];state.tx.push({id:crypto.randomUUID(),date,desc,amount:Math.abs(amount),type,category:cat,account:aci>=0?String(r[aci]||'').trim():'',notes:'Imported from CSV'});added++});closeModal('csvModal');persist();alert(`Imported ${added} transaction(s). Skipped ${skipped} row(s). Please review transaction types and categories, especially if your source CSV uses different labels.`);csvRows=[]}
 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-filterMonth.addEventListener('change',renderTransactions);filterType.addEventListener('change',renderTransactions);transactionSearch?.addEventListener('input',renderTransactions);
+filterMonth.addEventListener('change',renderTransactions);filterType.addEventListener('change',renderTransactions);transactionSearch?.addEventListener('input',renderTransactions);document.getElementById('depositContributionPeriod')?.addEventListener('change',render);
 
 // ---- Savings & investment tracker (added while retaining the existing local data key) ----
 const accumulationChart=document.getElementById('accumulationChart');
@@ -940,18 +943,8 @@ function addTodoToCalendar(id){
  download(new Blob([ics],{type:'text/calendar;charset=utf-8'}),'task-reminder-'+(t.dueDate||'date')+'.ics');
 }
 
-function populateTransactionMonthOptions(){
- const selected=filterMonth.value||monthNow();
- const keys=new Set((state.tx||[]).map(t=>String(t.date||'').slice(0,7)).filter(k=>/^\d{4}-\d{2}$/.test(k)));
- const now=new Date();now.setDate(1);now.setHours(12,0,0,0);
- for(let offset=-24;offset<=12;offset++){const d=new Date(now);d.setMonth(d.getMonth()+offset);keys.add(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'));}
- const sorted=[...keys].sort().reverse();
- filterMonth.innerHTML=sorted.map(key=>{const d=new Date(key+'-01T12:00:00');const label=d.toLocaleDateString('en-MY',{month:'long',year:'numeric'});return `<option value="${key}">${label}</option>`}).join('');
- filterMonth.value=keys.has(selected)?selected:(sorted[0]||monthNow());
-}
 function render(){
  headMonth.textContent=monthLabel(monthNow());
- populateTransactionMonthOptions();
  filterMonth.value=filterMonth.value||monthNow();
  const m=state.tx.filter(t=>t.date?.slice(0,7)===monthNow());
  const inc=sum(m.filter(t=>t.type==='Income'),t=>Number(t.amount)||0);
