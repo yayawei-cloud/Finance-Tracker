@@ -1,5 +1,5 @@
 
-const CACHE = 'my-finances-v15-month-selector';
+const CACHE = 'my-finances-v2-safari-fix';
 
 const FILES = [
   './',
