@@ -111,6 +111,9 @@ html[data-theme="dark"] .todo-card{background:var(--card)}
 .fd-detail-row td{background:var(--soft);padding:10px 8px}.fd-details{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fd-details>div{min-width:0}.fd-details span{display:block;font-size:10px;color:var(--muted);margin-bottom:3px}.fd-details b{font-size:12px;overflow-wrap:anywhere}.fd-details .fd-note{grid-column:1/-1}.fd-actions{grid-column:1/-1;display:flex;gap:18px;font-size:12px;padding-top:2px}
 @media(max-width:390px){.fd-table{font-size:10px}.fd-table th{font-size:9px;padding-left:2px;padding-right:2px}.fd-table td{padding:9px 2px}.fd-table th:nth-child(1){width:25%}.fd-table th:nth-child(2){width:19%}.fd-table th:nth-child(3){width:12%}.fd-table th:nth-child(4){width:9%}.fd-table th:nth-child(5){width:19%}.fd-table th:nth-child(6){width:16%}.fd-expand{flex-basis:18px;width:18px;height:18px;min-height:18px;font-size:12px;line-height:18px}}
 
+
+/* Cross-browser month selector: Safari macOS does not render a native month picker. */
+.month-picker{display:grid;grid-template-columns:minmax(0,1fr) minmax(76px,.72fr);gap:7px}.month-picker select{min-width:0;background:var(--field,#fff);color:var(--ink);font:inherit;padding:12px 9px}
 </style>
 </head>
 <body>
@@ -170,7 +173,7 @@ html[data-theme="dark"] .todo-card{background:var(--card)}
 <section class="tab" id="transactions">
  <div class="sectionhead"><h2>Transactions</h2><div class="row" style="gap:6px"><button class="secondary search-icon" id="searchToggle" onclick="toggleTransactionSearch()" aria-label="Search transactions" title="Search">⌕</button><button class="secondary" onclick="openMultiTx('Expense')">＋ Multiple</button><button onclick="openTx()">＋ Add entry</button></div></div>
  <div class="panel search-panel" id="transactionSearchPanel" hidden><input id="transactionSearch" type="search" placeholder="Search description, category, account…" autocomplete="off" aria-label="Search transactions"><button class="secondary" style="margin-top:8px" onclick="clearTransactionSearch()">Clear search</button></div>
- <div class="panel"><div class="formgrid"><div><label>Month</label><input type="month" id="filterMonth"></div><div><label>Type</label><select id="filterType"><option value="all">All types</option><option>Income</option><option>Expense</option></select></div></div></div>
+ <div class="panel"><div class="formgrid"><div><label>Month</label><div class="month-picker"><select id="filterMonthName" aria-label="Select month"><option value="01">January</option><option value="02">February</option><option value="03">March</option><option value="04">April</option><option value="05">May</option><option value="06">June</option><option value="07">July</option><option value="08">August</option><option value="09">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select><select id="filterMonthYear" aria-label="Select year"></select></div><input type="hidden" id="filterMonth"></div><div><label>Type</label><select id="filterType"><option value="all">All types</option><option>Income</option><option>Expense</option></select></div></div></div>
  <div class="panel" id="transactionList"></div>
 </section>
 <section class="tab" id="portfolio">
@@ -370,6 +373,11 @@ const budgetBar=document.getElementById('budgetBar');
 const budgetCaption=document.getElementById('budgetCaption');
 const recentList=document.getElementById('recentList');
 const filterMonth=document.getElementById('filterMonth');
+const filterMonthName=document.getElementById('filterMonthName');
+const filterMonthYear=document.getElementById('filterMonthYear');
+function syncMonthPicker(){const value=filterMonth.value||monthNow(),parts=value.split('-');filterMonthName.value=parts[1]||'01';filterMonthYear.value=parts[0]||String(new Date().getFullYear());}
+function updateMonthFilter(){filterMonth.value=filterMonthYear.value+'-'+filterMonthName.value;renderTransactions();}
+function initMonthPicker(){const current=new Date().getFullYear();filterMonthYear.innerHTML=Array.from({length:31},(_,i)=>current+5-i).map(y=>`<option value="${y}">${y}</option>`).join('');filterMonth.value=filterMonth.value||monthNow();syncMonthPicker();filterMonthName.addEventListener('change',updateMonthFilter);filterMonthYear.addEventListener('change',updateMonthFilter);}
 const filterType=document.getElementById('filterType');
 const transactionSearch=document.getElementById('transactionSearch');
 const transactionSearchPanel=document.getElementById('transactionSearchPanel');
@@ -568,7 +576,7 @@ function generateDueRecurringTransactions(){state.recurringTransactions=Array.is
 function renderRecurringManager(){const host=document.getElementById('recurringManager');if(!host)return;const rules=state.recurringTransactions||[];host.innerHTML=rules.length?rules.map(r=>`<div class="tx row"><div style="flex:1;min-width:0"><b>${esc(r.desc||r.category||r.type)} · ${money(r.amount)}</b><div class="small muted">${esc(r.type)} · ${r.frequency} · every ${Number(r.interval)||1} · ${esc(r.date)}${r.until?' to '+esc(r.until):''}</div><span class="pill">${r.active?'Active':'Paused / ended'}</span></div><div><button class="secondary" onclick="toggleRecurring('${r.id}')">${r.active?'Pause':'Resume'}</button> <button class="danger" onclick="removeRecurring('${r.id}')">Remove</button></div></div>`).join(''):'<div class="small muted">No recurring schedules.</div>';}
 function toggleRecurring(id){const r=(state.recurringTransactions||[]).find(x=>x.id===id);if(r){r.active=!r.active;persist();}}
 function removeRecurring(id){if(!confirm('Remove this recurring schedule? Existing transactions will remain.'))return;state.recurringTransactions=(state.recurringTransactions||[]).filter(x=>x.id!==id);persist();}
-function render(){headMonth.textContent=new Date().toLocaleDateString('en-MY',{month:'long',year:'numeric'});filterMonth.value=filterMonth.value||monthNow();let m=monthTx(),inc=sum(m.filter(t=>t.type==='Income'),t=>t.amount),exp=sum(m.filter(t=>t.type==='Expense'),t=>t.amount);
+function render(){headMonth.textContent=new Date().toLocaleDateString('en-MY',{month:'long',year:'numeric'});filterMonth.value=filterMonth.value||monthNow();syncMonthPicker();let m=monthTx(),inc=sum(m.filter(t=>t.type==='Income'),t=>t.amount),exp=sum(m.filter(t=>t.type==='Expense'),t=>t.amount);
 incomeTotal.textContent=money(inc);expenseTotal.textContent=money(exp);
 const contributionPeriod=document.getElementById('depositContributionPeriod')?.value||'all';
 const contributionInPeriod=date=>{const d=String(date||'');if(!d)return false;if(contributionPeriod==='month')return d.slice(0,7)===monthNow();if(contributionPeriod==='year')return d.slice(0,4)===dateNow().slice(0,4);return true;};
@@ -678,7 +686,7 @@ function parseDateCell(v){let x=String(v||'').trim();if(/^\d{4}-\d{2}-\d{2}$/.te
 function confirmCSVImport(){let idx=k=>Number(document.getElementById('map_'+k).value);let di=idx('date'),si=idx('desc'),ai=idx('amount');if(di<0||ai<0){alert('Please map Date and Amount.');return}let ti=idx('type'),ci=idx('category'),aci=idx('account'),added=0,skipped=0;csvRows.forEach(r=>{let date=parseDateCell(r[di]),desc=String(r[si]||'').trim(),raw=String(r[ai]||'').replace(/[RM$,\s]/g,''),amount=Number(raw);if(!date||!Number.isFinite(amount)||amount===0){skipped++;return}let type='Expense';if(ti>=0){let v=String(r[ti]||'').toLowerCase();if(v.includes('income')||v.includes('credit')||v.includes('salary'))type='Income';}let cat=ci>=0&&String(r[ci]||'').trim()?String(r[ci]).trim():allCategories(type).slice(-1)[0];state.tx.push({id:crypto.randomUUID(),date,desc,amount:Math.abs(amount),type,category:cat,account:aci>=0?String(r[aci]||'').trim():'',notes:'Imported from CSV'});added++});closeModal('csvModal');persist();alert(`Imported ${added} transaction(s). Skipped ${skipped} row(s). Please review transaction types and categories, especially if your source CSV uses different labels.`);csvRows=[]}
 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-filterMonth.addEventListener('change',renderTransactions);filterType.addEventListener('change',renderTransactions);transactionSearch?.addEventListener('input',renderTransactions);document.getElementById('depositContributionPeriod')?.addEventListener('change',render);document.getElementById('fdPrincipalView')?.addEventListener('change',renderPortfolio);
+initMonthPicker();filterType.addEventListener('change',renderTransactions);transactionSearch?.addEventListener('input',renderTransactions);document.getElementById('depositContributionPeriod')?.addEventListener('change',render);document.getElementById('fdPrincipalView')?.addEventListener('change',renderPortfolio);
 
 // ---- Savings & investment tracker (added while retaining the existing local data key) ----
 const accumulationChart=document.getElementById('accumulationChart');
@@ -717,7 +725,7 @@ function normaliseNewData(){
  });
  state.tx=keep;
  // Keep existing transaction history intact while applying the new built-in category names.
- const expenseCategoryMap={'Transport':'Transportation','Fuel':'Petrol','Car':'Car Maintenance','Housing':'Housing Loan','Utilities':'Utility Bills','Shopping':'Online Shopping','Entertainment':'Entertainment/Movie'};
+ const expenseCategoryMap={'Fuel':'Petrol','Car':'Car Maintenance','Housing':'Housing Loan','Utilities':'Utility Bills','Shopping':'Online Shopping','Entertainment':'Entertainment/Movie'};
  state.tx.forEach(t=>{if(t.type==='Expense'&&expenseCategoryMap[t.category])t.category=expenseCategoryMap[t.category];});
  const renamed=state.categoryRenames?.Expense||{};
  Object.keys(renamed).forEach(k=>{if(expenseCategoryMap[k])delete renamed[k];});
