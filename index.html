@@ -717,7 +717,7 @@ function normaliseNewData(){
  });
  state.tx=keep;
  // Keep existing transaction history intact while applying the new built-in category names.
- const expenseCategoryMap={'Fuel':'Petrol','Car':'Car Maintenance','Housing':'Housing Loan','Utilities':'Utility Bills','Shopping':'Online Shopping','Entertainment':'Entertainment/Movie'};
+ const expenseCategoryMap={'Transport':'Transportation','Fuel':'Petrol','Car':'Car Maintenance','Housing':'Housing Loan','Utilities':'Utility Bills','Shopping':'Online Shopping','Entertainment':'Entertainment/Movie'};
  state.tx.forEach(t=>{if(t.type==='Expense'&&expenseCategoryMap[t.category])t.category=expenseCategoryMap[t.category];});
  const renamed=state.categoryRenames?.Expense||{};
  Object.keys(renamed).forEach(k=>{if(expenseCategoryMap[k])delete renamed[k];});
