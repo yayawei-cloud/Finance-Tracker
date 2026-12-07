@@ -154,7 +154,7 @@ html[data-theme="dark"] .todo-card{background:var(--card)}
 </section>
 <section class="tab" id="transactions">
  <div class="sectionhead"><h2>Transactions</h2><div class="row" style="gap:6px"><button class="secondary" onclick="openMultiTx('Expense')">＋ Multiple</button><button onclick="openTx()">＋ Add entry</button></div></div>
- <div class="panel"><div class="formgrid"><div><label>Month</label><input type="month" id="filterMonth"></div><div><label>Type</label><select id="filterType"><option value="all">All types</option><option>Income</option><option>Expense</option></select></div></div></div>
+ <div class="panel"><div class="formgrid"><div><label>Month</label><select id="filterMonth" aria-label="Select transaction month"></select></div><div><label>Type</label><select id="filterType"><option value="all">All types</option><option>Income</option><option>Expense</option></select></div></div></div>
  <div class="panel" id="transactionList"></div>
 </section>
 <section class="tab" id="portfolio">
@@ -381,6 +381,7 @@ const categories={
  Liability:['Credit Card Payment','Loan Payment','Other Liability']
 };
 let state=load();
+normalizeExpenseCategoryOrder();
 let reportMonth=monthNow();
 function load(){
  try {
@@ -394,6 +395,8 @@ function load(){
  }
 }
 function allCategories(type){const base=[...(categories[type]||[]),...((state.customCategories||{})[type]||[])];const saved=(state.categoryOrder||{})[type]||[];return [...base].sort((a,b)=>{const ai=saved.indexOf(a),bi=saved.indexOf(b);if(ai<0&&bi<0)return base.indexOf(a)-base.indexOf(b);if(ai<0)return 1;if(bi<0)return -1;return ai-bi;});}
+function normalizeExpenseCategoryOrder(){state.categoryOrder=state.categoryOrder||{};let saved=Array.isArray(state.categoryOrder.Expense)?state.categoryOrder.Expense.filter(c=>c!=='Transport'&&c!=='Fuel'&&c!=='Car'&&c!=='Housing'&&c!=='Utilities'&&c!=='Shopping'&&c!=='Entertainment'):[];const rename={'Transport':'Transportation','Fuel':'Petrol','Car':'Car Maintenance','Housing':'Housing Loan','Utilities':'Utility Bills','Shopping':'Online Shopping','Entertainment':'Entertainment/Movie'};saved=saved.map(c=>rename[c]||c);const defaults=categories.Expense;const custom=(state.customCategories.Expense||[]);const combined=[...defaults,...custom.filter(c=>!defaults.includes(c))];const preferred=['Food & Dining','Toll','Parking','Transportation','Petrol','Groceries'];const rest=combined.filter(c=>!preferred.includes(c));const ordered=[...preferred.filter(c=>combined.includes(c)),...rest];state.categoryOrder.Expense=ordered;}
+function refreshMonthFilterOptions(){const current=filterMonth.value||monthNow();const months=[...new Set([monthNow(),...state.tx.map(t=>String(t.date||'').slice(0,7)).filter(m=>/^\d{4}-\d{2}$/.test(m))])].sort().reverse();filterMonth.innerHTML=months.map(m=>{const d=new Date(m+'-01T12:00:00');const label=d.toLocaleDateString('en-MY',{month:'long',year:'numeric'});return `<option value="${m}">${esc(label)}</option>`}).join('');filterMonth.value=months.includes(current)?current:monthNow();}
 function persist(){localStorage.setItem(KEY,JSON.stringify(state));window.__financeLastLocalEdit=Date.now();render();if(window.firebaseSaveLocalState)window.firebaseSaveLocalState(state)}
 function rememberBank(name){const value=String(name||'').trim();if(!value)return false;state.banks=Array.isArray(state.banks)?state.banks:[];if(state.banks.some(x=>String(x).toLocaleLowerCase()===value.toLocaleLowerCase()))return false;state.banks.push(value);state.banks.sort((a,b)=>a.localeCompare(b));return true;}
 function refreshBankSuggestions(){if(!fdBankSuggestions)return;const banks=Array.isArray(state.banks)?state.banks:[];fdBankSuggestions.innerHTML=banks.map(x=>`<option value="${esc(x)}"></option>`).join('');}
@@ -521,7 +524,7 @@ function saveMultiTx(){
 function deleteTx(id){if(confirm('Delete this transaction?')){state.tx=state.tx.filter(t=>t.id!==id);persist()}}
 function openBudget(){budgetCategory.innerHTML=allCategories('Expense').map(c=>`<option>${esc(c)}</option>`).join('');budgetAmount.value=state.budgets[budgetCategory.value]||'';budgetCategory.onchange=()=>budgetAmount.value=state.budgets[budgetCategory.value]||'';openModal('budgetModal')}
 function saveBudget(){let c=budgetCategory.value,n=Number(budgetAmount.value);if(!(n>0)){alert('Enter a budget greater than zero.');return}state.budgets[c]=n;closeModal('budgetModal');persist()}
-function render(){headMonth.textContent=new Date().toLocaleDateString('en-MY',{month:'long',year:'numeric'});filterMonth.value=filterMonth.value||monthNow();let m=monthTx(),inc=sum(m.filter(t=>t.type==='Income'),t=>t.amount),exp=sum(m.filter(t=>t.type==='Expense'),t=>t.amount);
+function render(){headMonth.textContent=new Date().toLocaleDateString('en-MY',{month:'long',year:'numeric'});refreshMonthFilterOptions();let m=monthTx(),inc=sum(m.filter(t=>t.type==='Income'),t=>t.amount),exp=sum(m.filter(t=>t.type==='Expense'),t=>t.amount);
 incomeTotal.textContent=money(inc);expenseTotal.textContent=money(exp);
 let savings=sum(state.tx.filter(t=>t.type==='Savings'),t=>t.amount),invest=sum(state.tx.filter(t=>t.type==='Investment'),t=>t.amount),liab=sum(state.tx.filter(t=>t.type==='Liability'),t=>t.amount);
 savingsTotal.textContent=money(savings);investmentTotal.textContent=money(invest);netWorth.textContent=money(savings+invest);
@@ -529,7 +532,7 @@ let budget=sum(Object.values(state.budgets),Number),spent=exp,pct=budget?Math.mi
 recentList.innerHTML=txHTML([...m].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5));
 renderTransactions();renderBudgets();renderReports();renderCustomCategories();dataInfo.textContent=`${state.tx.length} transactions · ${Object.keys(state.budgets).length} budget categories · Stored in this browser on this device.`}
 function txHTML(arr){if(!arr.length)return '<div class="empty">No transactions yet.</div>';return arr.map(t=>`<div class="tx row"><div style="min-width:0"><div class="txname">${esc(t.desc)}</div><div class="small muted">${esc(t.date)} · ${esc(t.category)}${t.account?' · '+esc(t.account):''}</div><span class="pill">${esc(t.type)}</span></div><div style="text-align:right;white-space:nowrap"><b class="${t.type==='Income'?'pos':t.type==='Expense'||t.type==='Liability'?'neg':''}">${t.type==='Income'?'+':t.type==='Expense'||t.type==='Liability'?'−':''}${money(t.amount)}</b><div class="small"><a href="#" onclick="openTx('${t.id}');return false">Edit</a> · <a href="#" onclick="deleteTx('${t.id}');return false">Delete</a></div></div></div>`).join('')}
-function renderTransactions(){let mo=filterMonth.value||monthNow(),ty=filterType.value||'all';let a=state.tx.filter(t=>t.date.startsWith(mo)&&(ty==='all'||t.type===ty)).sort((x,y)=>y.date.localeCompare(x.date));transactionList.innerHTML=txHTML(a)}
+function renderTransactions(){refreshMonthFilterOptions();let mo=filterMonth.value||monthNow(),ty=filterType.value||'all';let a=state.tx.filter(t=>t.date.startsWith(mo)&&(ty==='all'||t.type===ty)).sort((x,y)=>y.date.localeCompare(x.date));transactionList.innerHTML=txHTML(a)}
 function renderBudgets(){let rows=Object.entries(state.budgets);if(!rows.length){budgetList.innerHTML='<div class="empty">No category budgets set yet.</div>';return}budgetList.innerHTML=rows.map(([c,b])=>{let s=sum(monthTx().filter(t=>t.type==='Expense'&&t.category===c),t=>t.amount),p=Math.min(100,s/b*100);return `<div class="tx"><div class="row"><b>${esc(c)}</b><span class="small">${money(s)} / ${money(b)}</span></div><div class="bar"><i style="width:${p}%;background:${p>100?'#b94b4b':'#1d7654'}"></i></div><div class="row small muted"><span>${p.toFixed(0)}% used</span><a href="#" onclick="deleteBudget('${esc(c)}');return false">Remove</a></div></div>`}).join('')}
 function deleteBudget(c){if(confirm('Remove this budget?')){delete state.budgets[c];persist()}}
 function renderReports(){let ex=monthTx().filter(t=>t.type==='Expense'),tot=sum(ex,t=>t.amount),groups={};ex.forEach(t=>groups[t.category]=(groups[t.category]||0)+t.amount);let entries=Object.entries(groups).sort((a,b)=>b[1]-a[1]);categoryReport.innerHTML=entries.length?entries.map(([c,v])=>`<div class="tx"><div class="row"><span>${esc(c)}</span><b>${money(v)}</b></div><div class="bar"><i style="width:${tot?v/tot*100:0}%"></i></div><div class="small muted">${tot?(v/tot*100).toFixed(1):0}% of spending</div></div>`).join(''):'<div class="empty">No expenses recorded this month.</div>';
@@ -590,12 +593,8 @@ function normaliseNewData(){
   }else keep.push(t);
  });
  state.tx=keep;
- // Keep existing expense records aligned with the updated built-in category names.
- const expenseRenames={'Transport':'Transportation','Fuel':'Petrol','Car':'Car Maintenance','Housing':'Housing Loan','Utilities':'Utility Bills','Shopping':'Online Shopping','Entertainment':'Entertainment/Movie'};
- state.tx.forEach(t=>{if(t.type==='Expense'&&expenseRenames[t.category])t.category=expenseRenames[t.category];});
- if(Array.isArray(state.customCategories.Expense)){
-  state.customCategories.Expense=state.customCategories.Expense.filter(name=>!['Transport','Fuel','Car','Housing','Utilities','Shopping','Entertainment'].includes(name));
- }
+ const legacyExpenseNames={'Transport':'Transportation','Fuel':'Petrol','Car':'Car Maintenance','Housing':'Housing Loan','Utilities':'Utility Bills','Shopping':'Online Shopping','Entertainment':'Entertainment/Movie'};
+ state.tx.forEach(t=>{if(t.type==='Expense'&&legacyExpenseNames[t.category])t.category=legacyExpenseNames[t.category];});
 }
 normaliseNewData();
 
