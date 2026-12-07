@@ -1,5 +1,5 @@
 
-const CACHE = 'my-finances-v19-month-picker';
+const CACHE = 'my-finances-v19-category-month-fix';
 
 const FILES = [
   './',
