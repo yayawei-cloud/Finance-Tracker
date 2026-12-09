@@ -117,6 +117,9 @@ html[data-theme="dark"] .todo-card{background:var(--card)}
 
 /* Transactions month/year picker: separate visible controls; YYYY-MM remains internal only. */
 #filterMonth[hidden]{display:none!important}.month-picker{display:grid;grid-template-columns:minmax(0,1fr) minmax(82px,.62fr);gap:8px}.month-picker select{width:100%;min-width:0;font-size:14px;padding:11px 9px}
+
+/* Calculator control limited to transaction amount fields */
+.amount-entry{display:flex;align-items:stretch;gap:6px}.amount-entry input{flex:1;min-width:0}.calc-open{flex:0 0 44px;width:44px;min-height:44px;font-size:20px;padding:0}.calculator-sheet{max-width:360px}.calculator-display{font-size:25px!important;text-align:right;font-weight:650;letter-spacing:.3px}.calculator-keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.calculator-keys button{min-height:52px;font-size:19px;font-weight:650;padding:8px}.calculator-keys .calc-op{background:var(--soft);color:var(--ink)}.calculator-keys .calc-clear{background:#f2e8e8;color:#9b3030}.calculator-keys .calc-equals{grid-column:span 2;background:var(--accent);color:white}
 </style>
 </head>
 <body>
@@ -278,7 +281,7 @@ html[data-theme="dark"] .todo-card{background:var(--card)}
  <div><label>Type</label><select id="txType" onchange="updateCategories()"><option>Expense</option><option>Income</option></select></div>
  <div><label>Date</label><input id="txDate" type="date"></div>
  <div class="full"><label>Description</label><input id="txDesc" placeholder="e.g. Groceries, salary, ETF purchase"></div>
- <div><label>Amount (RM)</label><input id="txAmount" type="number" min="0" step="0.01" placeholder="0.00" inputmode="decimal"></div>
+ <div><label>Amount (RM)</label><div class="amount-entry"><input id="txAmount" type="number" min="0" step="0.01" placeholder="0.00" inputmode="decimal"><button type="button" class="secondary calc-open" onclick="openAmountCalculator('txAmount')" aria-label="Open calculator">⌗</button></div></div>
  <div><label>Category</label><select id="txCategory"></select></div>
  <div class="full"><label>Account / payment method (optional)</label><input id="txAccount" placeholder="e.g. Maybank, cash, credit card"></div>
  <div class="full"><label>Notes (optional)</label><input id="txNotes" placeholder="Additional details"></div>
@@ -497,6 +500,15 @@ function saveTx(){
   generateDueRecurringTransactions();
   persist();
 }
+let calculatorTargetId=null;
+function openAmountCalculator(targetId){calculatorTargetId=targetId;const target=document.getElementById(targetId);const current=target?.value||'';document.getElementById('calculatorExpression').value=current;document.getElementById('calculatorHint').textContent='Use +, −, × and ÷. Press =, then Use amount.';openModal('amountCalculatorModal');}
+function closeAmountCalculator(){closeModal('amountCalculatorModal');calculatorTargetId=null;}
+function calculatorKey(key){const el=document.getElementById('calculatorExpression');el.value+=key;}
+function calculatorClear(){document.getElementById('calculatorExpression').value='';}
+function calculatorBackspace(){const el=document.getElementById('calculatorExpression');el.value=el.value.slice(0,-1);}
+function calculateExpression(){const el=document.getElementById('calculatorExpression');const expr=el.value.replace(/[×]/g,'*').replace(/[÷]/g,'/').replace(/[−]/g,'-').replace(/\s/g,'');if(!expr||!/^[0-9.+*/()\-]+$/.test(expr))throw Error('Enter a valid calculation.');if(/[+*/.\-]$/.test(expr))throw Error('Complete the calculation first.');const result=Function('"use strict";return ('+expr+')')();if(!Number.isFinite(result))throw Error('Cannot divide by zero.');return Math.round((result+Number.EPSILON)*100)/100;}
+function calculatorEquals(){try{const result=calculateExpression();document.getElementById('calculatorExpression').value=String(result);document.getElementById('calculatorHint').textContent='Result: RM '+result.toFixed(2);}catch(e){document.getElementById('calculatorHint').textContent=e.message;}}
+function applyCalculatorResult(){try{const result=calculateExpression();if(result<0)throw Error('Amount cannot be negative.');const target=document.getElementById(calculatorTargetId);if(!target)throw Error('Amount field is no longer available.');target.value=result.toFixed(2);target.dispatchEvent(new Event('input',{bubbles:true}));closeAmountCalculator();}catch(e){document.getElementById('calculatorHint').textContent=e.message;}}
 let multiEntries=[];
 function openMultiTx(type='Expense'){
   document.getElementById('multiTxType').value=type;
@@ -517,7 +529,7 @@ function renderMultiEntries(){
       <div class="multi-entry-card-head"><b>Entry ${index+1}</b>${multiEntries.length>1?`<button type="button" class="danger remove-entry" onclick="removeMultiEntry(${index})">Remove</button>`:''}</div>
       <div class="formgrid">
        <div><label for="multiDate${index}">Date</label><input id="multiDate${index}" type="date" value="${esc(entry.date)}" onchange="updateMultiField(${index},'date',this.value)"></div>
-       <div><label for="multiAmount${index}">Amount (RM)</label><input id="multiAmount${index}" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" value="${esc(entry.amount)}" oninput="updateMultiField(${index},'amount',this.value)"></div>
+       <div><label for="multiAmount${index}">Amount (RM)</label><div class="amount-entry"><input id="multiAmount${index}" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" value="${esc(entry.amount)}" oninput="updateMultiField(${index},'amount',this.value)"><button type="button" class="secondary calc-open" onclick="openAmountCalculator('multiAmount${index}')" aria-label="Open calculator">⌗</button></div></div>
        <div class="full"><label for="multiDesc${index}">Description</label><input id="multiDesc${index}" placeholder="e.g. Lunch, petrol, salary" value="${esc(entry.desc)}" oninput="updateMultiField(${index},'desc',this.value)"></div>
        <div class="full"><label for="multiCategory${index}">Category</label><select id="multiCategory${index}" onchange="updateMultiField(${index},'category',this.value)">${options}</select></div>
        <div class="full"><label for="multiAccount${index}">Account / payment method (optional)</label><input id="multiAccount${index}" placeholder="e.g. Maybank, cash, credit card" value="${esc(entry.account)}" oninput="updateMultiField(${index},'account',this.value)"></div>
@@ -1154,4 +1166,6 @@ onAuthStateChanged(auth,async(user)=>{
 });
 </script>
 
+
+<div class="modal" id="amountCalculatorModal"><div class="sheet calculator-sheet"><div class="row"><h2>Calculator</h2><button type="button" class="secondary" onclick="closeAmountCalculator()">Close</button></div><input id="calculatorExpression" class="calculator-display" type="text" inputmode="none" aria-label="Calculator expression" placeholder="0" readonly><div class="calculator-keys"><button type="button" onclick="calculatorKey('7')">7</button><button type="button" onclick="calculatorKey('8')">8</button><button type="button" onclick="calculatorKey('9')">9</button><button type="button" class="calc-op" onclick="calculatorKey('/')">÷</button><button type="button" onclick="calculatorKey('4')">4</button><button type="button" onclick="calculatorKey('5')">5</button><button type="button" onclick="calculatorKey('6')">6</button><button type="button" class="calc-op" onclick="calculatorKey('*')">×</button><button type="button" onclick="calculatorKey('1')">1</button><button type="button" onclick="calculatorKey('2')">2</button><button type="button" onclick="calculatorKey('3')">3</button><button type="button" class="calc-op" onclick="calculatorKey('-')">−</button><button type="button" onclick="calculatorKey('0')">0</button><button type="button" onclick="calculatorKey('.')">.</button><button type="button" class="calc-clear" onclick="calculatorClear()">C</button><button type="button" class="calc-op" onclick="calculatorKey('+')">+</button><button type="button" class="calc-clear" onclick="calculatorBackspace()">⌫</button><button type="button" class="calc-equals" onclick="calculatorEquals()">=</button></div><p class="small muted" id="calculatorHint">Enter a calculation, then press = to use the result.</p><div class="actions"><button type="button" onclick="applyCalculatorResult()">Use amount</button><button type="button" class="secondary" onclick="closeAmountCalculator()">Cancel</button></div></div></div>
 </body></html>
